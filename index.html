@@ -49,6 +49,8 @@ h2{font-size:1.1rem;margin:28px 0 8px;font-weight:700;letter-spacing:.01em}
 #map{height:52vh;min-height:320px;border-radius:12px;border:1px solid var(--line);margin-top:4px}
 .legend{font-size:.8rem;color:var(--muted);margin:8px 0 0;display:flex;gap:12px;flex-wrap:wrap}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.leaflet-tooltip.maplabel{background:none;border:none;box-shadow:none;padding:0;font-family:Georgia,serif;font-size:15px;font-weight:700;color:#1f2430;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff}
+.leaflet-tooltip.maplabel::before{display:none}
 .pin{border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);animation:drop .6s cubic-bezier(.2,.7,.3,1) both}
 @keyframes drop{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}
 
@@ -135,6 +137,9 @@ footer{color:var(--muted);font-size:.8rem;margin:28px 0 100px;text-align:center;
 
   <div class="fact" id="fact"></div>
 
+  <h2>Playlist</h2>
+  <div class="playlist" id="playlist"></div>
+
   <h2>Die Reise</h2>
   <div class="timeline" id="timeline"></div>
   <div class="tl-days mono"><span>10. März</span><span>29. März</span></div>
@@ -149,9 +154,6 @@ footer{color:var(--muted);font-size:.8rem;margin:28px 0 100px;text-align:center;
 
   <h2>Stopps</h2>
   <div id="cards"></div>
-
-  <h2>Playlist</h2>
-  <div class="playlist" id="playlist"></div>
 
   <footer>
     Öffnungszeiten, Preise und Ticketverkauf vorab prüfen.<br>
@@ -333,6 +335,7 @@ const FACTS = [
  "Miso-Suppe gehört in Japan oft schon zum Frühstück."
 ];
 const COLORS = {stop:'#b8322a', fix:'#1f2430', vor:'#2f6b4f'};
+const SHORT = {tokio:'Tokio', fuji:'Fuji', osaka:'Osaka', kyoto:'Kyoto', nara:'Nara'};
 const PLAYLIST_ID = '300ypoNAAAx6ISNqdCDDe6';
 const TARGET = new Date('2027-03-10T00:00:00+09:00');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -416,7 +419,7 @@ STOPS.filter(s => s.route).forEach(s => {
 
 // ---------- Karte ----------
 const map = L.map('map');
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
   maxZoom: 18,
   attribution: '&copy; OpenStreetMap-Mitwirkende'
 }).addTo(map);
@@ -434,7 +437,7 @@ function pinIcon(kind, idx){
 const byName = {};
 const points = [];
 STOPS.forEach(s => points.push({
-  id: s.id, name: s.name, kind: 'stop', res: false, lat: s.lat, lng: s.lng, imgs: 0,
+  id: s.id, name: s.name, kind: 'stop', res: false, lat: s.lat, lng: s.lng, imgs: 0, label: SHORT[s.id],
   meta: s.dates, body: `<p>${s.text}</p><p class="plan">Plan B: ${s.plan}</p>`
 }));
 SPOTS.forEach(i => {
@@ -448,7 +451,8 @@ points.forEach(p => byName[p.name] = p);
 
 const bounds = [];
 points.forEach((p, idx) => {
-  L.marker([p.lat, p.lng], {icon: pinIcon(p.kind, idx)}).addTo(map).on('click', () => openPanel(p));
+  const mk = L.marker([p.lat, p.lng], {icon: pinIcon(p.kind, idx)}).addTo(map).on('click', () => openPanel(p));
+  if (p.label) mk.bindTooltip(p.label, {permanent: true, direction: 'top', offset: [0, -12], className: 'maplabel'});
   bounds.push([p.lat, p.lng]);
 });
 map.fitBounds(bounds, {padding: [30, 30]});
