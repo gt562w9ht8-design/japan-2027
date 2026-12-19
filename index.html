@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Japan 2027 für Emily</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --paper:#f7f2e7; --paper-2:#efe7d4; --ink:#1f2430; --muted:#6b6f7a;
+  --red:#b8322a; --green:#2f6b4f; --line:#d9d2c0; --card:#fffdf8; --pink:#e8b4bf;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Georgia,"Hiragino Mincho ProN","Yu Mincho",serif;font-size:16px;line-height:1.55;overflow-x:hidden}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.plan{font-size:.85rem;color:var(--muted)}
+h2{font-size:1.1rem;margin:28px 0 8px;font-weight:700;letter-spacing:.01em}
+
+/* Hero */
+.hero{position:relative;overflow:hidden;padding:30px 0 16px}
+.hero h1{font-size:2rem;margin:0;font-weight:700;letter-spacing:.01em;position:relative;z-index:1}
+.hero .sub{color:var(--muted);margin:4px 0 0;position:relative;z-index:1}
+.hanko{display:inline-block;margin-top:12px;border:2px solid var(--red);color:var(--red);padding:1px 7px;font-size:.95rem;border-radius:3px;position:relative;z-index:1}
+.petal{position:absolute;top:-24px;background:var(--pink);opacity:.5;border-radius:0 80% 0 80%;animation-name:fall;animation-timing-function:linear;animation-iteration-count:infinite;pointer-events:none}
+@keyframes fall{
+  0%{transform:translate3d(0,0,0) rotate(0deg)}
+  50%{transform:translate3d(18px,50%,0) rotate(180deg)}
+  100%{transform:translate3d(-10px,320px,0) rotate(360deg)}
+}
+
+/* Countdown */
+.countdown{background:var(--ink);color:var(--paper);border-radius:12px;padding:14px 16px}
+.countdown small{display:block;opacity:.7;font-size:.75rem}
+.countdown .num{font-size:1.3rem;font-weight:700;margin-top:2px}
+.fact{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin:12px 0;font-size:.95rem}
+.fact small{display:block;color:var(--muted);font-size:.75rem;margin-bottom:2px}
+
+/* Timeline */
+.timeline{display:flex;gap:6px;height:52px}
+.seg{flex-basis:0;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 8px;cursor:pointer;font:inherit;text-align:left;color:var(--ink);transition:transform .25s ease,border-color .25s ease;overflow:hidden}
+.seg:hover{transform:translateY(-2px);border-color:var(--red)}
+.seg span{display:block;font-size:.66rem;color:var(--muted);font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
+.seg strong{font-size:.9rem;white-space:nowrap}
+.tl-days{display:flex;justify-content:space-between;font-size:.7rem;color:var(--muted);margin-top:6px}
+
+/* Map */
+#map{height:52vh;min-height:320px;border-radius:12px;border:1px solid var(--line);margin-top:4px}
+.legend{font-size:.8rem;color:var(--muted);margin:8px 0 0;display:flex;gap:12px;flex-wrap:wrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.pin{border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);animation:drop .6s cubic-bezier(.2,.7,.3,1) both}
+@keyframes drop{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}
+
+/* Stopp-Tickets */
+.ticket{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:16px 0;overflow:hidden;transition:transform .3s ease,box-shadow .3s ease}
+.ticket:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(31,36,48,.07)}
+.ticket .top{padding:14px 16px;border-bottom:2px dashed var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ticket h3{font-size:1.2rem;margin:0;cursor:pointer}
+.ticket .body{padding:12px 16px 16px}
+.ticket p{margin:6px 0}
+.subhead{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:16px 0 0;font-weight:400}
+
+/* Einzelne Spots */
+.spot{border-left:3px solid var(--line);padding:8px 0 8px 12px;margin:10px 0;cursor:pointer;transition:border-color .2s}
+.spot:hover{border-color:var(--red)}
+.spot-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.spot-head strong{font-size:1rem}
+.spot-head .desc{color:var(--muted);font-size:.9rem}
+.badge{display:inline-block;font-size:.66rem;padding:1px 7px;border-radius:999px;vertical-align:middle;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:400}
+.b-res{background:var(--red);color:#fff}
+.b-vor{background:var(--green);color:#fff}
+.line{font-size:.9rem;margin:4px 0;display:flex;gap:8px;align-items:baseline}
+.chip{flex:none;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.64rem;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.c-foto{border-color:var(--ink);color:var(--ink)}
+.c-gem{border-color:var(--green);color:var(--green)}
+.c-tipp{border-color:var(--red);color:var(--red)}
+
+.stamprow{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:.9rem}
+.stamp{width:46px;height:46px;border:2px solid var(--red);border-radius:6px;color:var(--red);background:transparent;font:inherit;font-weight:700;font-size:1.1rem;cursor:pointer;transition:transform .15s,background .2s,color .2s}
+.stamp:active{transform:scale(.92)}
+.stamp.on{background:var(--red);color:#fff;animation:press .45s ease}
+@keyframes press{0%{transform:scale(1.25)}60%{transform:scale(.94)}100%{transform:scale(1)}}
+
+/* Einblenden beim Scrollen */
+.reveal{opacity:0;transform:translateY(14px);transition:opacity .6s ease,transform .6s ease}
+.reveal.in{opacity:1;transform:none}
+
+/* Playlist */
+.playlist{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+
+/* Panel (Popup beim Klick auf einen Spot) */
+#panel{position:fixed;left:0;right:0;bottom:0;max-height:62vh;overflow:auto;background:var(--card);border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.12);padding:14px 18px 24px;display:none;z-index:1000}
+#panel.open{display:block;animation:up .35s ease}
+@keyframes up{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+#panel h3{font-size:1.15rem;margin:0 0 2px;padding-right:36px}
+#panel .x{position:absolute;top:10px;right:12px;width:32px;height:32px;border-radius:50%;border:none;background:var(--card);color:var(--ink);font-size:1.3rem;line-height:1;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2);z-index:2;padding:0}
+#panel a{color:var(--red)}
+
+/* Bildgalerie im Popup */
+.gallery{position:relative;overflow:hidden;border-radius:10px;aspect-ratio:16/9;max-height:26vh;width:100%;background:var(--paper-2);margin:0 0 12px;touch-action:pan-y}
+.track{display:flex;height:100%;transition:transform .35s ease}
+.slide{flex:0 0 100%;height:100%}
+.slide img{width:100%;height:100%;object-fit:cover;display:block}
+.nav{position:absolute;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;border:none;background:rgba(31,36,48,.45);color:#fff;font-size:18px;line-height:1;cursor:pointer;padding:0}
+.nav.prev{left:6px}
+.nav.next{right:6px}
+.dots{position:absolute;bottom:7px;left:0;right:0;display:flex;justify-content:center;gap:5px}
+.dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.6);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.dots i.on{background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+
+footer{color:var(--muted);font-size:.8rem;margin:28px 0 100px;text-align:center;line-height:1.5}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation:none !important;transition:none !important}
+  html{scroll-behavior:auto}
+  .reveal{opacity:1;transform:none}
+  .petal{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <h1>Japan 2027</h1>
+    <p class="sub">Für Emily · März 2027 · Tokio, Fuji, Osaka</p>
+    <span class="hanko">日本</span>
+  </header>
+
+  <section class="countdown">
+    <small>Bis zur Ankunft in Tokio</small>
+    <div class="num mono" id="cd">…</div>
+  </section>
+
+  <div class="fact" id="fact"></div>
+
+  <h2>Die Reise</h2>
+  <div class="timeline" id="timeline"></div>
+  <div class="tl-days mono"><span>10. März</span><span>29. März</span></div>
+
+  <h2>Karte</h2>
+  <div id="map"></div>
+  <div class="legend">
+    <span><i class="dot" style="background:#b8322a"></i>Stopp</span>
+    <span><i class="dot" style="background:#1f2430"></i>Fester Programmpunkt</span>
+    <span><i class="dot" style="background:#2f6b4f"></i>Vorschlag</span>
+  </div>
+
+  <h2>Stopps</h2>
+  <div id="cards"></div>
+
+  <h2>Playlist</h2>
+  <div class="playlist" id="playlist"></div>
+
+  <footer>
+    Öffnungszeiten, Preise und Ticketverkauf vorab prüfen.<br>
+    Karte © OpenStreetMap-Mitwirkende
+  </footer>
+</div>
+
+<div id="panel"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ---------- Daten ----------
+// Stopps: die großen Etappen. Plan B ist eine Randnotiz.
+const STOPS = [
+  {id:'tokio', name:'Tokio', dates:'10.–18. März', start:10, end:18, lat:35.6812, lng:139.7671, route:true,
+   text:'Tempel, Neon, Viertel', plan:'Museen oder Kaufhäuser mit Dachterrasse.'},
+  {id:'fuji', name:'Fuji & Kawaguchiko', dates:'18.–20. März', start:18, end:20, lat:35.5118, lng:138.7597, route:true,
+   text:'Berg, See, Onsen', plan:'Ryokan-Abend oder Onsen.'},
+  {id:'osaka', name:'Osaka', dates:'20.–29. März', start:20, end:29, lat:34.6937, lng:135.5023, route:true,
+   text:'Essen und Nachtleben', plan:'Umeda Sky Building oder der überdachte Kuromon-Markt.'},
+  {id:'kyoto', name:'Kyoto', dates:'Tagesausflug von Osaka', route:false, lat:35.0116, lng:135.7681,
+   text:'Tempel und Gassen', plan:'Das Kyoto National Museum.'},
+  {id:'nara', name:'Nara', dates:'Tagesausflug von Osaka', route:false, lat:34.6851, lng:135.8000,
+   text:'Tempel und Rehe', plan:'Das Nara National Museum.'}
+];
+
+// Spots: jeder Ort einzeln.
+// imgs = Anzahl der Bilder. Die Dateien liegen als img/<id>-1.jpg, img/<id>-2.jpg, ...
+// Solange imgs = 0 ist, erscheint im Popup kein Bild.
+const SPOTS = [
+  // Tokio
+  {id:'shibuya-sky', stop:'tokio', name:'Shibuya Sky', kind:'fix', res:true, lat:35.6580, lng:139.7016, imgs:2,
+   desc:'Aussicht über Tokio', foto:'Stadt erst im Abendlicht, dann Nacht', tipp:'Abendslot online früh buchen'},
+  {id:'ghibli', stop:'tokio', name:'Ghibli-Museum', kind:'vor', res:true, lat:35.6962, lng:139.5704, imgs:2,
+   desc:'Ghibli in Mitaka', tipp:'Tickets monatsweise, schnell weg'},
+  {id:'senso-ji', stop:'tokio', name:'Sensō-ji', kind:'vor', res:false, lat:35.7148, lng:139.7967, imgs:0,
+   desc:'Ältester Tempel', foto:'Tor Kaminarimon mit großer Laterne'},
+  {id:'meiji', stop:'tokio', name:'Meiji-Schrein', kind:'vor', res:false, lat:35.6764, lng:139.6993, imgs:0,
+   desc:'Wald in Tokio', gem:'Ruhiger Weg, wenige Minuten vom Trubel'},
+  {id:'yanaka', stop:'tokio', name:'Yanaka', kind:'vor', res:false, lat:35.7267, lng:139.7674, imgs:0,
+   desc:'Altes Viertel', foto:'Yanaka-Ginza mit Katzenmotiven', gem:'Yanaka-Friedhof unter Kirschbäumen'},
+  {id:'shimokitazawa', stop:'tokio', name:'Shimokitazawa', kind:'vor', res:false, lat:35.6614, lng:139.6681, imgs:0,
+   desc:'Vintage und Musikbars', gem:'Kleine Läden abseits der Hauptstraßen'},
+  {id:'kamakura', stop:'tokio', name:'Kamakura', kind:'vor', res:false, lat:35.3169, lng:139.5359, imgs:0,
+   desc:'Großer Buddha, Hasedera', tipp:'Etwa eine Stunde von Tokio'},
+  {id:'toyosu', stop:'tokio', name:'Toyosu-Markt', kind:'vor', res:false, lat:35.6455, lng:139.7860, imgs:0,
+   desc:'Sushi zum Frühstück', tipp:'Früh am Morgen hinfahren'},
+
+  // Fuji
+  {id:'chureito', stop:'fuji', name:'Chureito-Pagode', kind:'vor', res:false, lat:35.4799, lng:138.7930, imgs:0,
+   desc:'Pagode mit Bergblick', foto:'Treppe von unten, der Berg dahinter', tipp:'Rund 400 Stufen hinauf'},
+  {id:'oishi', stop:'fuji', name:'Oishi-Park', kind:'vor', res:false, lat:35.5078, lng:138.7615, imgs:0,
+   desc:'Seeufer mit Fujiblick', foto:'Früh am Morgen spiegelt der See'},
+  {id:'oshino', stop:'fuji', name:'Oshino Hakkai', kind:'vor', res:false, lat:35.4449, lng:138.8661, imgs:0,
+   desc:'Acht Quellteiche', gem:'Klares Quellwasser im kleinen Dorf'},
+  {id:'owakudani', stop:'fuji', name:'Owakudani', kind:'vor', res:false, lat:35.2448, lng:139.0228, imgs:0,
+   desc:'Vulkantal mit Seilbahn', tipp:'Schwarze Eier aus den Quellen probieren'},
+
+  // Osaka
+  {id:'usj', stop:'osaka', name:'Universal Studios Japan', kind:'fix', res:true, lat:34.6654, lng:135.4323, imgs:0,
+   desc:'Freizeitpark', tipp:'Wochentage meist ruhiger'},
+  {id:'dotonbori', stop:'osaka', name:'Dotonbori', kind:'vor', res:false, lat:34.6687, lng:135.5013, imgs:0,
+   desc:'Lichter am Kanal', foto:'Glico-Schild bei Nacht'},
+  {id:'osaka-burg', stop:'osaka', name:'Osaka-Burg', kind:'vor', res:false, lat:34.6873, lng:135.5262, imgs:0,
+   desc:'Burg mit Park', foto:'Mauern und Burggraben'},
+  {id:'umeda', stop:'osaka', name:'Umeda Sky Building', kind:'vor', res:false, lat:34.7052, lng:135.4900, imgs:0,
+   desc:'Schwebender Garten', foto:'Aussichtsdeck am Abend'},
+  {id:'shinsekai', stop:'osaka', name:'Shinsekai', kind:'vor', res:false, lat:34.6525, lng:135.5063, imgs:0,
+   desc:'Retro-Viertel', tipp:'Kushikatsu probieren'},
+  {id:'nakazakicho', stop:'osaka', name:'Nakazakicho', kind:'vor', res:false, lat:34.7029, lng:135.5174, imgs:0,
+   desc:'Holzhäuser und Cafés', gem:'Ruhige Gassen abseits der Masse'},
+  {id:'kuromon', stop:'osaka', name:'Kuromon-Markt', kind:'vor', res:false, lat:34.6654, lng:135.5067, imgs:0,
+   desc:'Markt am Morgen', tipp:'Überdacht, gut bei Regen'},
+  {id:'himeji', stop:'osaka', name:'Himeji-Schloss', kind:'vor', res:false, lat:34.8394, lng:134.6939, imgs:0,
+   desc:'Weißes Schloss', tipp:'Etwa eine Stunde mit dem Shinkansen'},
+
+  // Kyoto
+  {id:'fushimi', stop:'kyoto', name:'Fushimi Inari', kind:'vor', res:false, lat:34.9671, lng:135.7727, imgs:0,
+   desc:'Torii-Tore', foto:'Früh morgens fast leer', tipp:'Rund um die Uhr offen'},
+  {id:'arashiyama', stop:'kyoto', name:'Arashiyama', kind:'vor', res:false, lat:35.0170, lng:135.6713, imgs:0,
+   desc:'Bambushain', foto:'Früh morgens ohne Gedränge', gem:'Tenryū-ji-Garten direkt daneben'},
+  {id:'kiyomizu', stop:'kyoto', name:'Kiyomizu-dera', kind:'vor', res:false, lat:34.9949, lng:135.7850, imgs:0,
+   desc:'Holzbühne mit Blick', foto:'Terrasse über den Baumwipfeln'},
+  {id:'philosophenweg', stop:'kyoto', name:'Philosophenweg', kind:'vor', res:false, lat:35.0270, lng:135.7943, imgs:0,
+   desc:'Ruhiger Kanalweg', gem:'Besonders schön zur Kirschblüte'},
+
+  // Nara
+  {id:'todaiji', stop:'nara', name:'Todai-ji', kind:'vor', res:false, lat:34.6890, lng:135.8398, imgs:0,
+   desc:'Tempel mit Buddha', foto:'Nandai-mon, das große Tor'},
+  {id:'nara-park', stop:'nara', name:'Nara-Park', kind:'vor', res:false, lat:34.6851, lng:135.8430, imgs:0,
+   desc:'Rehe zum Füttern', tipp:'Shika-Senbei an den Ständen kaufen'},
+  {id:'kasuga', stop:'nara', name:'Kasuga-Taisha', kind:'vor', res:false, lat:34.6815, lng:135.8438, imgs:0,
+   desc:'Laternenweg im Wald', foto:'Laternen zwischen den Bäumen'},
+  {id:'naramachi', stop:'nara', name:'Naramachi', kind:'vor', res:false, lat:34.6759, lng:135.8266, imgs:0,
+   desc:'Alte Kaufmannsstadt', gem:'Holzhäuser abseits der großen Wege'}
+];
+
+const FACTS = [
+ "„Arigatō“ (ありがとう) heißt Danke. „Arigatō gozaimasu“ ist die höflichere Form.",
+ "„Sumimasen“ (すみません) ist eine Entschuldigung, aber auch ein Wort, um jemanden anzusprechen oder durchzukommen.",
+ "„Ichi-go ichi-e“: Einmal im Leben, eine Begegnung. Der Satz stammt aus der Teekultur und passt gut zu einer Reise.",
+ "„Itadakimasu“ sagt man vor dem Essen, „Gochisōsama“ nach dem Essen.",
+ "Konbini-Tipp: Onigiri und Sandwiches aus dem Convenience-Store sind oft richtig gut und günstig.",
+ "Geldautomaten in Konbini nehmen häufig auch ausländische Karten.",
+ "Trinkgeld ist in Japan unüblich und kann sogar irritieren. Einfach den genauen Preis zahlen.",
+ "Im Zug telefoniert man nicht, und das Handy bleibt lautlos.",
+ "Im Shinkansen gibt es Wagen ohne Reservierung, die man spontan nutzen kann.",
+ "Bei Verspätungen stellen Bahnhöfe Bescheinigungen aus.",
+ "Mülleimer sind in Japan selten. Viele nehmen ihren Müll wieder mit.",
+ "Schuhe ausziehen gilt in Ryokan, vielen Häusern, auf Tatami-Matten und in manchen Tempelhallen.",
+ "Viele Onsen erlauben keine Tattoos. Vorher nachfragen oder ein Hotel mit eigenem Bad wählen.",
+ "Vor dem Bad im Onsen gründlich waschen, erst dann ins gemeinsame Becken.",
+ "Japan hat rund 6.800 Inseln. Die vier größten sind Honshu, Hokkaido, Kyushu und Shikoku.",
+ "Der Fuji ist mit 3.776 Metern der höchste Berg Japans.",
+ "Die Besteigung des Fuji ist meist nur von Juli bis Anfang September möglich.",
+ "Der Fuji ist oft in Wolken. Der frühe Morgen bietet die größte Chance auf Sicht.",
+ "Um den Fuji liegen die Fuji Five Lakes. Der Kawaguchiko-See ist der bekannteste.",
+ "In Owakudani werden schwarze Eier in Vulkanquellen gekocht. Der Legende nach verlängert jedes Ei das Leben um sieben Jahre.",
+ "Hakone lässt sich mit Seilbahn, Bus und Schiff an einem Tag gut umrunden.",
+ "Kyoto hat über 1.600 buddhistische Tempel.",
+ "Kyoto war von 794 bis 1868 die Hauptstadt Japans.",
+ "Im Fushimi-Inari-Schrein stiften Firmen und Einzelpersonen die Torii-Tore.",
+ "Fushimi Inari ist dem Reisgott Inari geweiht. Füchse gelten dort als seine Boten.",
+ "Gion ist Kyotos bekanntestes Geisha-Viertel. Fotos von Geiko und Maiko nur machen, wenn es erlaubt ist.",
+ "Kiyomizu-dera wurde ohne Nägel errichtet.",
+ "Der Philosophenweg ist rund zwei Kilometer lang und folgt einem Kanal.",
+ "Manche Bambusarten wachsen an einem Tag bis zu etwa einen Meter.",
+ "Nara war von 710 bis 784 die erste dauerhafte Hauptstadt Japans.",
+ "Die Rehe im Nara-Park gelten im Shintoismus als Boten der Götter.",
+ "Shika-Senbei sind Kekse für die Rehe und gibt es an den Ständen im Park.",
+ "Der Große Buddha im Todai-ji ist fast 15 Meter hoch.",
+ "Die heutige Halle des Todai-ji ist etwa zwei Drittel so breit wie das Original.",
+ "Der Kasuga-Taisha-Schrein hat Tausende Laternen.",
+ "Naramachi war einst ein Kaufmannsviertel aus der Edo-Zeit.",
+ "In Osaka sagt man „kuidaore“ für „bis zum Ruin essen“. Das passt gut zur Stadt.",
+ "Beim Kushikatsu gilt: Man taucht den Spieß nicht zweimal in die Sauce.",
+ "Das Glico-Männchen am Dotonbori-Kanal leuchtet seit 1935.",
+ "Die Burg von Osaka wurde 1583 von Toyotomi Hideyoshi begonnen.",
+ "Das Umeda Sky Building ist rund 170 Meter hoch und besteht aus zwei Türmen mit einer Plattform oben.",
+ "Das Himeji-Schloss heißt auch „Weißer Reiher“, wegen seiner hellen Mauern.",
+ "Das Himeji-Schloss hat den Zweiten Weltkrieg weitgehend unbeschädigt überstanden.",
+ "Die Shinkansen fahren bis zu 320 km/h.",
+ "Die Shibuya-Kreuzung gehört zu den belebtesten Kreuzungen der Welt.",
+ "Hachikō, der Hund, wartete in Shibuya jahrelang auf sein Herrchen.",
+ "Sensō-ji ist Tokios ältester Tempel und wurde traditionell 628 gegründet.",
+ "Das Donnertor am Sensō-ji trägt eine riesige rote Laterne.",
+ "Der Meiji-Schrein liegt in einem Wald aus über 100.000 Bäumen, die gespendet wurden.",
+ "Der Fischmarkt Toyosu zog 2018 vom Tsukiji-Markt hierher um.",
+ "Der Große Buddha in Kamakura ist über 11 Meter hoch.",
+ "In Yanaka gibt es viele Katzenmotive. Die Gasse Yanaka-Ginza ist voll davon.",
+ "Shimokitazawa ist bekannt für Vintage-Läden und kleine Theater.",
+ "Tokio ist eine der größten Metropolregionen der Welt.",
+ "Auf Rolltreppen steht man in Tokio links, in Osaka rechts.",
+ "Universal Studios Japan hat einen Bereich namens Super Nintendo World.",
+ "In Japan gibt es Steckdosen vom Typ A und B mit 100 Volt. Ein Adapter ist nötig, aber ein Transformator meist nicht.",
+ "Die Kirschblüte in Tokio fällt meist auf Ende März.",
+ "Ein Blütenbericht zeigt die Blüte Tag für Tag und hilft bei der Planung.",
+ "Das Picknick unter Kirschbäumen heißt Hanami.",
+ "Kirschblüten halten an einem Ort meist nur etwa eine Woche.",
+ "Matcha kommt aus Uji bei Kyoto, einer Region mit langer Teetradition.",
+ "Das Abendessen im Ryokan heißt Kaiseki und wird oft auf dem Zimmer serviert.",
+ "Im Ryokan trägt man oft einen Yukata, einen leichten Baumwoll-Kimono.",
+ "Taschentücher gibt es in Japan oft nicht. Ein eigenes Päckchen lohnt sich.",
+ "Bento-Boxen an Bahnhöfen heißen Ekiben.",
+ "„Oishii“ heißt lecker, „Kampai“ heißt Prost.",
+ "„Eigo ga hanasemasu ka?“ heißt: Sprechen Sie Englisch?",
+ "Mit einer IC-Karte wie Suica oder Pasmo fährt man in vielen Städten ohne Ticketschalter.",
+ "Die Yamanote-Linie in Tokio fährt im Kreis durch die wichtigsten Stadtteile.",
+ "Verlorene Sachen bringt man in Japan oft zum Fundbüro, und die Chancen stehen gut.",
+ "Vor Shinto-Schreinen wäscht man sich die Hände am Brunnen und klatscht vor dem Gebet zweimal.",
+ "Japan hat Millionen Getränkeautomaten, an fast jeder Straßenecke.",
+ "Im März kann es in Japan regnen. Ein kleiner Schirm lohnt sich.",
+ "Der Shinjuku-Bahnhof in Tokio gehört zu den verkehrsreichsten Bahnhöfen der Welt.",
+ "Der Tokyo Skytree ist 634 Meter hoch.",
+ "Der Steingarten des Ryōan-ji in Kyoto besteht aus 15 Steinen, von keinem Platz aus sieht man alle gleichzeitig.",
+ "Der Garten des Tenryū-ji in Arashiyama gehört zum UNESCO-Welterbe in Kyoto.",
+ "„Itterasshai“ sagt man zu jemandem, der geht, „Itte kimasu“ sagt man selbst beim Gehen.",
+ "„Sayōnara“ heißt Auf Wiedersehen. Unter Freunden sagt man eher „Mata ne“.",
+ "Miso-Suppe gehört in Japan oft schon zum Frühstück."
+];
+const COLORS = {stop:'#b8322a', fix:'#1f2430', vor:'#2f6b4f'};
+const PLAYLIST_ID = '300ypoNAAAx6ISNqdCDDe6';
+const TARGET = new Date('2027-03-10T00:00:00+09:00');
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- Hilfsfunktionen ----------
+function badges(p){
+  return (p.res ? '<span class="badge b-res">Reservierung nötig</span>' : '') +
+         (p.kind === 'vor' ? '<span class="badge b-vor">Vorschlag</span>' : '');
+}
+function line(cls, label, text){
+  return `<div class="line"><span class="chip ${cls}">${label}</span><span>${text}</span></div>`;
+}
+function spotLines(i){
+  return (i.foto ? line('c-foto', 'Foto', i.foto) : '') +
+         (i.gem ? line('c-gem', 'Hidden Gem', i.gem) : '') +
+         (i.tipp ? line('c-tipp', 'Tipp', i.tipp) : '');
+}
+function galleryHtml(p){
+  if (!p.imgs) return '';
+  const slides = Array.from({length: p.imgs}, (_, k) =>
+    `<div class="slide"><img src="img/${p.id}-${k + 1}.jpg" alt="${p.name}" loading="lazy"></div>`).join('');
+  const multi = p.imgs > 1;
+  const nav = multi ? '<button class="nav prev" aria-label="Zurück">‹</button><button class="nav next" aria-label="Weiter">›</button>' : '';
+  const dots = multi ? `<div class="dots">${Array.from({length: p.imgs}, (_, k) => `<i${k === 0 ? ' class="on"' : ''}></i>`).join('')}</div>` : '';
+  return `<div class="gallery" data-n="${p.imgs}" data-i="0"><div class="track">${slides}</div>${nav}${dots}</div>`;
+}
+function slide(g, i){
+  const n = +g.dataset.n;
+  const k = ((i % n) + n) % n;
+  g.dataset.i = k;
+  g.querySelector('.track').style.transform = `translateX(${-k * 100}%)`;
+  g.querySelectorAll('.dots i').forEach((d, j) => d.classList.toggle('on', j === k));
+}
+
+// ---------- Kirschblüten-Blätter im Header ----------
+if (!reduceMotion) {
+  const hero = document.querySelector('.hero');
+  for (let i = 0; i < 7; i++) {
+    const p = document.createElement('span');
+    p.className = 'petal';
+    const size = 8 + Math.random() * 6;
+    p.style.width = size + 'px';
+    p.style.height = size + 'px';
+    p.style.left = (6 + Math.random() * 88) + '%';
+    p.style.animationDuration = (10 + Math.random() * 8) + 's';
+    p.style.animationDelay = (-Math.random() * 12) + 's';
+    hero.appendChild(p);
+  }
+}
+
+// ---------- Countdown ----------
+const cd = document.getElementById('cd');
+function tick(){
+  const d = TARGET - new Date();
+  if (d <= 0) { cd.textContent = 'Los geht’s!'; return; }
+  const days = Math.floor(d / 864e5);
+  const h = Math.floor((d % 864e5) / 36e5);
+  const m = Math.floor((d % 36e5) / 6e4);
+  cd.textContent = `${days} Tage · ${h} Std · ${m} Min`;
+}
+tick();
+setInterval(tick, 60000);
+
+// Fakt des Tages: ab 25.12.2026 täglich ein neuer
+// Heute nach Wiener Datum, ab 19.12.2026 ein Fakt pro Tag
+const [ty, tm, td] = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Vienna', year: 'numeric', month: '2-digit', day: '2-digit'})
+  .format(new Date()).split('-').map(Number);
+const dayIdx = Math.min(FACTS.length - 1, Math.max(0, Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(2026, 11, 19)) / 864e5)));
+document.getElementById('fact').innerHTML = '<small>Fakt des Tages</small>' + FACTS[dayIdx % FACTS.length];
+
+// ---------- Zeitleiste ----------
+const timeline = document.getElementById('timeline');
+STOPS.filter(s => s.route).forEach(s => {
+  const b = document.createElement('button');
+  b.className = 'seg';
+  b.style.flex = 1;
+  b.innerHTML = `<span>${s.dates}</span><strong>${s.name.split(' ')[0]}</strong>`;
+  b.onclick = () => document.getElementById('stop-' + s.id).scrollIntoView({behavior: 'smooth', block: 'start'});
+  timeline.appendChild(b);
+});
+
+// ---------- Karte ----------
+const map = L.map('map');
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 18,
+  attribution: '&copy; OpenStreetMap-Mitwirkende'
+}).addTo(map);
+
+function pinIcon(kind, idx){
+  const s = kind === 'stop' ? 18 : 14;
+  return L.divIcon({
+    className: '',
+    iconSize: [s, s],
+    iconAnchor: [s / 2, s / 2],
+    html: `<div class="pin" style="width:${s}px;height:${s}px;background:${COLORS[kind]};animation-delay:${idx * 50}ms"></div>`
+  });
+}
+
+const byName = {};
+const points = [];
+STOPS.forEach(s => points.push({
+  id: s.id, name: s.name, kind: 'stop', res: false, lat: s.lat, lng: s.lng, imgs: 0,
+  meta: s.dates, body: `<p>${s.text}</p><p class="plan">Plan B: ${s.plan}</p>`
+}));
+SPOTS.forEach(i => {
+  const s = STOPS.find(x => x.id === i.stop);
+  points.push({
+    id: i.id, name: i.name, kind: i.kind, res: i.res, lat: i.lat, lng: i.lng, imgs: i.imgs,
+    meta: `${s.name} · ${s.dates}`, body: `<p>${i.desc}</p>${spotLines(i)}`
+  });
+});
+points.forEach(p => byName[p.name] = p);
+
+const bounds = [];
+points.forEach((p, idx) => {
+  L.marker([p.lat, p.lng], {icon: pinIcon(p.kind, idx)}).addTo(map).on('click', () => openPanel(p));
+  bounds.push([p.lat, p.lng]);
+});
+map.fitBounds(bounds, {padding: [30, 30]});
+
+L.polyline(STOPS.filter(s => s.route).map(s => [s.lat, s.lng]),
+  {color: COLORS.stop, weight: 2, dashArray: '6 6'}).addTo(map);
+
+// ---------- Popup mit Bildern ----------
+const panel = document.getElementById('panel');
+function openPanel(p){
+  panel.innerHTML =
+    `<button class="x" aria-label="Schließen">×</button>
+     ${galleryHtml(p)}
+     <h3>${p.name} ${badges(p)}</h3>
+     <div class="plan mono">${p.meta}</div>
+     ${p.body}
+     <p><a href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}" target="_blank" rel="noopener">In Google Maps öffnen</a></p>`;
+  panel.scrollTop = 0;
+  panel.classList.add('open');
+}
+function focusPoint(name){
+  const p = byName[name];
+  if (!p) return;
+  map.flyTo([p.lat, p.lng], 13, {duration: reduceMotion ? 0 : 0.8});
+  openPanel(p);
+  document.getElementById('map').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+// Klicks im Popup: schließen, Pfeile
+panel.addEventListener('click', e => {
+  if (e.target.closest('.x')) { panel.classList.remove('open'); return; }
+  const nav = e.target.closest('.nav');
+  if (nav) {
+    const g = nav.closest('.gallery');
+    slide(g, +g.dataset.i + (nav.classList.contains('next') ? 1 : -1));
+  }
+});
+
+// Wischen im Popup
+let touchX = null;
+panel.addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, {passive: true});
+panel.addEventListener('touchend', e => {
+  const g = e.target.closest('.gallery');
+  if (!g || touchX === null) { touchX = null; return; }
+  const dx = e.changedTouches[0].clientX - touchX;
+  touchX = null;
+  if (Math.abs(dx) > 40) slide(g, +g.dataset.i + (dx < 0 ? 1 : -1));
+});
+
+// ---------- Stopp-Karten mit Spots ----------
+const cards = document.getElementById('cards');
+STOPS.forEach(s => {
+  const spots = SPOTS.filter(i => i.stop === s.id);
+  const spotsHtml = spots.map(i =>
+    `<div class="spot" data-name="${i.name}">
+       <div class="spot-head"><strong>${i.name}</strong><span class="desc">${i.desc}</span>${badges(i)}</div>
+       ${spotLines(i)}
+     </div>`
+  ).join('');
+  cards.insertAdjacentHTML('beforeend',
+    `<article class="ticket reveal" id="stop-${s.id}">
+       <div class="top">
+         <h3 data-name="${s.name}">${s.name}</h3>
+         <div class="plan mono">${s.dates}</div>
+       </div>
+       <div class="body">
+         <p>${s.text}</p>
+         ${spotsHtml ? `<div class="subhead">Dazu</div>${spotsHtml}` : ''}
+         <p class="plan">Plan B: ${s.plan}</p>
+         <div class="stamprow">
+           <button class="stamp" data-id="${s.id}" aria-label="Stempel setzen">✓</button>
+           <span>Stempel für ${s.name}</span>
+         </div>
+       </div>
+     </article>`);
+});
+
+cards.addEventListener('click', e => {
+  const stamp = e.target.closest('.stamp');
+  if (stamp) { toggleStamp(stamp.dataset.id); return; }
+  const el = e.target.closest('[data-name]');
+  if (el) focusPoint(el.dataset.name);
+});
+
+// Einblenden beim Scrollen
+const io = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('in');
+      io.unobserve(e.target);
+    }
+  });
+}, {threshold: 0.12});
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+// ---------- Stempelpass ----------
+function getStamps(){
+  try { return JSON.parse(localStorage.getItem('japan-stamps') || '[]'); }
+  catch (e) { return []; }
+}
+function refreshStamps(){
+  const s = getStamps();
+  document.querySelectorAll('.stamp').forEach(b => b.classList.toggle('on', s.includes(b.dataset.id)));
+}
+function toggleStamp(id){
+  const s = getStamps();
+  const i = s.indexOf(id);
+  if (i >= 0) s.splice(i, 1); else s.push(id);
+  try { localStorage.setItem('japan-stamps', JSON.stringify(s)); } catch (e) {}
+  refreshStamps();
+}
+refreshStamps();
+
+// ---------- Playlist ----------
+document.getElementById('playlist').innerHTML =
+  `<iframe style="border-radius:12px" src="https://open.spotify.com/embed/playlist/${PLAYLIST_ID}?utm_source=generator" width="100%" height="152" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+</script>
+</body>
+</html>
