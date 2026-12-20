@@ -53,7 +53,8 @@ h2{font-size:1.1rem;margin:28px 0 8px;font-weight:700;letter-spacing:.01em}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
 .leaflet-tooltip.maplabel{background:none;border:none;box-shadow:none;padding:0;font-family:Georgia,serif;font-size:15px;font-weight:700;color:#1f2430;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff}
 .leaflet-tooltip.maplabel::before{display:none}
-.spotname{white-space:nowrap;font-family:Georgia,serif;font-size:11px;line-height:14px;color:#1f2430;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff;pointer-events:none}
+.spotname{white-space:nowrap;font-family:Georgia,serif;font-size:12px;font-weight:700;line-height:14px;color:#1f2430;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff;pointer-events:none}
+.spotname.vor{color:#ff1f1f}
 .pin{border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);animation:drop .6s cubic-bezier(.2,.7,.3,1) both}
 @keyframes drop{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}
 
@@ -78,7 +79,7 @@ h2{font-size:1.1rem;margin:28px 0 8px;font-weight:700;letter-spacing:.01em}
 .spot-head .desc{color:var(--muted);font-size:.9rem}
 .badge{display:inline-block;font-size:.66rem;padding:1px 7px;border-radius:999px;vertical-align:middle;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:400}
 .b-res{background:var(--red);color:#fff}
-.b-vor{background:var(--green);color:#fff}
+.b-vor{background:#ff1f1f;color:#fff}
 .line{font-size:.9rem;margin:4px 0;display:flex;gap:8px;align-items:baseline}
 .chip{flex:none;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.64rem;padding:1px 6px;border-radius:4px;border:1px solid var(--line);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .c-foto{border-color:var(--ink);color:var(--ink)}
@@ -161,7 +162,7 @@ footer{color:var(--muted);font-size:.8rem;margin:28px 0 100px;text-align:center;
   <div id="map"></div>
   <div class="legend">
     <span><i class="dot" style="background:#1f2430"></i>Fester Programmpunkt</span>
-    <span><i class="dot" style="background:#2f6b4f"></i>Vorschlag</span>
+    <span><i class="dot" style="background:#ff1f1f"></i>Vorschlag</span>
   </div>
   <label class="toggle"><input type="checkbox" id="toggle-route"> Spot-Route einblenden (gerade Verbindungen pro Stadt)</label>
   <label class="toggle"><input type="checkbox" id="toggle-names"> Spot-Namen einblenden</label>
@@ -348,7 +349,7 @@ const FACTS = [
  "„Sayōnara“ heißt Auf Wiedersehen. Unter Freunden sagt man eher „Mata ne“.",
  "Miso-Suppe gehört in Japan oft schon zum Frühstück."
 ];
-const COLORS = {stop:'#b8322a', fix:'#1f2430', vor:'#2f6b4f'};
+const COLORS = {stop:'#b8322a', fix:'#1f2430', vor:'#ff1f1f'};
 const SHORT = {tokio:'Tokio', fuji:'Fuji', osaka:'Osaka', kyoto:'Kyoto', nara:'Nara'};
 const LABEL_DIR = {osaka:'left', nara:'bottom'};
 const PLAYLIST_ID = '300ypoNAAAx6ISNqdCDDe6';
@@ -497,7 +498,7 @@ const nameLayer = L.layerGroup();
 SPOTS.forEach(i => {
   L.marker([i.lat, i.lng], {
     interactive: false,
-    icon: L.divIcon({className: 'spotname', html: i.name, iconSize: [140, 14], iconAnchor: [-10, 7]})
+    icon: L.divIcon({className: 'spotname ' + i.kind, html: i.name, iconSize: [140, 14], iconAnchor: [-10, 7]})
   }).addTo(nameLayer);
 });
 document.getElementById('toggle-names').addEventListener('change', e => {
