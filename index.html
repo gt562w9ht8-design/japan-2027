@@ -104,6 +104,7 @@ h2{font-size:1.1rem;margin:28px 0 8px;font-weight:700;letter-spacing:.01em}
 #panel h3{font-size:1.15rem;margin:0 0 2px;padding-right:36px}
 #panel .x{position:absolute;top:10px;right:12px;width:32px;height:32px;border-radius:50%;border:none;background:var(--card);color:var(--ink);font-size:1.3rem;line-height:1;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2);z-index:2;padding:0}
 #panel a{color:var(--red)}
+.mapbtn{display:block;width:100%;margin:12px 0 4px;padding:12px;border:none;border-radius:10px;background:var(--ink);color:var(--paper);font:inherit;cursor:pointer}
 
 /* Bildgalerie im Popup */
 .gallery{position:relative;overflow:hidden;border-radius:10px;aspect-ratio:16/9;max-height:26vh;width:100%;background:var(--paper-2);margin:0 0 12px;touch-action:pan-y}
@@ -485,7 +486,7 @@ const bounds = [];
 points.forEach((p, idx) => {
   // Stopps bekommen keinen sichtbaren Pin, nur den Namen; anklickbar bleiben sie trotzdem
   const icon = p.kind === 'stop' ? L.divIcon({className: '', iconSize: [18, 18], iconAnchor: [9, 9], html: ''}) : pinIcon(p.kind, idx);
-  const mk = L.marker([p.lat, p.lng], {icon}).addTo(map).on('click', () => openPanel(p));
+  const mk = L.marker([p.lat, p.lng], {icon}).addTo(map).on('click', () => openPanel(p, true));
   if (p.label) mk.bindTooltip(p.label, {permanent: true, direction: p.dir || 'top', offset: [0, -12], className: 'maplabel'});
   bounds.push([p.lat, p.lng]);
 });
@@ -495,28 +496,31 @@ map.fitBounds(bounds, {padding: [30, 30]});
 
 // ---------- Popup mit Bildern ----------
 const panel = document.getElementById('panel');
-function openPanel(p){
+let current = null;
+function openPanel(p, fromMap = false){
+  current = p;
   panel.innerHTML =
     `<button class="x" aria-label="Schließen">×</button>
      ${galleryHtml(p)}
      <h3>${p.name} ${badges(p)}</h3>
      <div class="plan mono">${p.meta}</div>
      ${p.body}
+     ${fromMap ? '' : '<button class="mapbtn">Auf Karte anzeigen</button>'}
      <p><a href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}" target="_blank" rel="noopener">In Google Maps öffnen</a></p>`;
   panel.scrollTop = 0;
   panel.classList.add('open');
 }
-function focusPoint(name){
-  const p = byName[name];
-  if (!p) return;
-  map.flyTo([p.lat, p.lng], 13, {duration: reduceMotion ? 0 : 0.8});
-  openPanel(p);
+function showOnMap(){
+  if (!current) return;
+  panel.classList.remove('open');
+  map.flyTo([current.lat, current.lng], 13, {duration: reduceMotion ? 0 : 0.8});
   document.getElementById('map').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
 // Klicks im Popup: schließen, Pfeile
 panel.addEventListener('click', e => {
   if (e.target.closest('.x')) { panel.classList.remove('open'); return; }
+  if (e.target.closest('.mapbtn')) { showOnMap(); return; }
   const nav = e.target.closest('.nav');
   if (nav) {
     const g = nav.closest('.gallery');
@@ -567,7 +571,7 @@ cards.addEventListener('click', e => {
   const stamp = e.target.closest('.stamp');
   if (stamp) { toggleStamp(stamp.dataset.id); return; }
   const el = e.target.closest('[data-name]');
-  if (el) focusPoint(el.dataset.name);
+  if (el) { const p = byName[el.dataset.name]; if (p) openPanel(p); }
 });
 
 // Einblenden beim Scrollen
