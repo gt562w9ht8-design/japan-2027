@@ -154,7 +154,6 @@ footer{color:var(--muted);font-size:.8rem;margin:28px 0 100px;text-align:center;
   <h2>Karte</h2>
   <div id="map"></div>
   <div class="legend">
-    <span><i class="dot" style="background:#b8322a"></i>Stopp</span>
     <span><i class="dot" style="background:#1f2430"></i>Fester Programmpunkt</span>
     <span><i class="dot" style="background:#2f6b4f"></i>Vorschlag</span>
   </div>
@@ -428,7 +427,7 @@ STOPS.filter(s => s.route).forEach(s => {
 });
 
 // ---------- Karte ----------
-const map = L.map('map');
+const map = L.map('map', {zoomSnap: 0.1, zoomDelta: 0.5, wheelPxPerZoomLevel: 120, wheelDebounceTime: 30});
 L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
   maxZoom: 18,
   attribution: '&copy; OpenStreetMap-Mitwirkende'
