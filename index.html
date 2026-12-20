@@ -413,7 +413,8 @@ setInterval(tick, 60000);
 const [ty, tm, td] = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Vienna', year: 'numeric', month: '2-digit', day: '2-digit'})
   .format(new Date()).split('-').map(Number);
 const dayIdx = Math.min(FACTS.length - 1, Math.max(0, Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(2026, 11, 19)) / 864e5)));
-document.getElementById('fact').innerHTML = '<small>Fakt des Tages</small>' + FACTS[dayIdx % FACTS.length];
+const todayText = new Intl.DateTimeFormat('de-DE', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Vienna'}).format(new Date());
+document.getElementById('fact').innerHTML = `<small>Fakt des Tages · ${todayText}</small>` + FACTS[dayIdx % FACTS.length];
 
 // ---------- Zeitleiste ----------
 const timeline = document.getElementById('timeline');
