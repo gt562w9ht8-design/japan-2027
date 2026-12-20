@@ -53,6 +53,7 @@ h2{font-size:1.1rem;margin:28px 0 8px;font-weight:700;letter-spacing:.01em}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
 .leaflet-tooltip.maplabel{background:none;border:none;box-shadow:none;padding:0;font-family:Georgia,serif;font-size:15px;font-weight:700;color:#1f2430;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff}
 .leaflet-tooltip.maplabel::before{display:none}
+.spotname{white-space:nowrap;font-family:Georgia,serif;font-size:11px;line-height:14px;color:#1f2430;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff;pointer-events:none}
 .pin{border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);animation:drop .6s cubic-bezier(.2,.7,.3,1) both}
 @keyframes drop{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}
 
@@ -163,6 +164,7 @@ footer{color:var(--muted);font-size:.8rem;margin:28px 0 100px;text-align:center;
     <span><i class="dot" style="background:#2f6b4f"></i>Vorschlag</span>
   </div>
   <label class="toggle"><input type="checkbox" id="toggle-route"> Spot-Route einblenden (gerade Verbindungen pro Stadt)</label>
+  <label class="toggle"><input type="checkbox" id="toggle-names"> Spot-Namen einblenden</label>
 
   <h2>Stopps</h2>
   <div id="cards"></div>
@@ -488,6 +490,18 @@ STOPS.forEach(s => {
 });
 document.getElementById('toggle-route').addEventListener('change', e => {
   if (e.target.checked) routeLayer.addTo(map); else routeLayer.remove();
+});
+
+// Spot-Namen: kleine Beschriftungen direkt an den Pins, standardmäßig aus
+const nameLayer = L.layerGroup();
+SPOTS.forEach(i => {
+  L.marker([i.lat, i.lng], {
+    interactive: false,
+    icon: L.divIcon({className: 'spotname', html: i.name, iconSize: [140, 14], iconAnchor: [-10, 7]})
+  }).addTo(nameLayer);
+});
+document.getElementById('toggle-names').addEventListener('change', e => {
+  if (e.target.checked) nameLayer.addTo(map); else nameLayer.remove();
 });
 
 const bounds = [];
