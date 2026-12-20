@@ -483,7 +483,9 @@ document.getElementById('toggle-route').addEventListener('change', e => {
 
 const bounds = [];
 points.forEach((p, idx) => {
-  const mk = L.marker([p.lat, p.lng], {icon: pinIcon(p.kind, idx)}).addTo(map).on('click', () => openPanel(p));
+  // Stopps bekommen keinen sichtbaren Pin, nur den Namen; anklickbar bleiben sie trotzdem
+  const icon = p.kind === 'stop' ? L.divIcon({className: '', iconSize: [18, 18], iconAnchor: [9, 9], html: ''}) : pinIcon(p.kind, idx);
+  const mk = L.marker([p.lat, p.lng], {icon}).addTo(map).on('click', () => openPanel(p));
   if (p.label) mk.bindTooltip(p.label, {permanent: true, direction: p.dir || 'top', offset: [0, -12], className: 'maplabel'});
   bounds.push([p.lat, p.lng]);
 });
