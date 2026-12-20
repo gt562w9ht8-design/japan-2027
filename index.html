@@ -339,6 +339,7 @@ const FACTS = [
 ];
 const COLORS = {stop:'#b8322a', fix:'#1f2430', vor:'#2f6b4f'};
 const SHORT = {tokio:'Tokio', fuji:'Fuji', osaka:'Osaka', kyoto:'Kyoto', nara:'Nara'};
+const LABEL_DIR = {osaka:'left', nara:'bottom'};
 const PLAYLIST_ID = '300ypoNAAAx6ISNqdCDDe6';
 const TARGET = new Date('2027-03-10T00:00:00+09:00');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -440,7 +441,7 @@ function pinIcon(kind, idx){
 const byName = {};
 const points = [];
 STOPS.forEach(s => points.push({
-  id: s.id, name: s.name, kind: 'stop', res: false, lat: s.lat, lng: s.lng, imgs: 0, label: SHORT[s.id],
+  id: s.id, name: s.name, kind: 'stop', res: false, lat: s.lat, lng: s.lng, imgs: 0, label: SHORT[s.id], dir: LABEL_DIR[s.id] || 'top',
   meta: s.dates, body: `<p>${s.text}</p><p class="plan">Plan B: ${s.plan}</p>`
 }));
 SPOTS.forEach(i => {
@@ -478,7 +479,7 @@ document.getElementById('toggle-route').addEventListener('change', e => {
 const bounds = [];
 points.forEach((p, idx) => {
   const mk = L.marker([p.lat, p.lng], {icon: pinIcon(p.kind, idx)}).addTo(map).on('click', () => openPanel(p));
-  if (p.label) mk.bindTooltip(p.label, {permanent: true, direction: 'top', offset: [0, -12], className: 'maplabel'});
+  if (p.label) mk.bindTooltip(p.label, {permanent: true, direction: p.dir || 'top', offset: [0, -12], className: 'maplabel'});
   bounds.push([p.lat, p.lng]);
 });
 map.fitBounds(bounds, {padding: [30, 30]});
