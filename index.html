@@ -512,7 +512,6 @@ function openPanel(p, fromMap = false){
 }
 function showOnMap(){
   if (!current) return;
-  panel.classList.remove('open');
   map.flyTo([current.lat, current.lng], 13, {duration: reduceMotion ? 0 : 0.8});
   document.getElementById('map').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
