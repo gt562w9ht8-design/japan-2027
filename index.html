@@ -47,6 +47,8 @@ h2{font-size:1.1rem;margin:28px 0 8px;font-weight:700;letter-spacing:.01em}
 
 /* Map */
 #map{height:52vh;min-height:320px;border-radius:12px;border:1px solid var(--line);margin-top:4px}
+.toggle{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:.95rem;cursor:pointer}
+.toggle input{width:18px;height:18px;accent-color:var(--green)}
 .legend{font-size:.8rem;color:var(--muted);margin:8px 0 0;display:flex;gap:12px;flex-wrap:wrap}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
 .leaflet-tooltip.maplabel{background:none;border:none;box-shadow:none;padding:0;font-family:Georgia,serif;font-size:15px;font-weight:700;color:#1f2430;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff}
@@ -151,6 +153,7 @@ footer{color:var(--muted);font-size:.8rem;margin:28px 0 100px;text-align:center;
     <span><i class="dot" style="background:#1f2430"></i>Fester Programmpunkt</span>
     <span><i class="dot" style="background:#2f6b4f"></i>Vorschlag</span>
   </div>
+  <label class="toggle"><input type="checkbox" id="toggle-route"> Spot-Route einblenden (gerade Verbindungen pro Stadt)</label>
 
   <h2>Stopps</h2>
   <div id="cards"></div>
@@ -448,6 +451,29 @@ SPOTS.forEach(i => {
   });
 });
 points.forEach(p => byName[p.name] = p);
+
+// Spot-Route: pro Stadt vom ersten Spot aus immer zum nächsten Spot (Luftlinie), standardmäßig aus
+const routeLayer = L.layerGroup();
+function spotDist(a, b){
+  const dy = a.lat - b.lat, dx = (a.lng - b.lng) * Math.cos(a.lat * Math.PI / 180);
+  return Math.hypot(dy, dx);
+}
+STOPS.forEach(s => {
+  const list = SPOTS.filter(i => i.stop === s.id);
+  if (list.length < 2) return;
+  const rest = list.slice(1), path = [list[0]];
+  while (rest.length) {
+    const last = path[path.length - 1];
+    let best = 0;
+    rest.forEach((c, k) => { if (spotDist(last, c) < spotDist(last, rest[best])) best = k; });
+    path.push(rest.splice(best, 1)[0]);
+  }
+  L.polyline(path.map(p => [p.lat, p.lng]),
+    {color: COLORS.vor, weight: 2, dashArray: '2 6', opacity: .9}).addTo(routeLayer);
+});
+document.getElementById('toggle-route').addEventListener('change', e => {
+  if (e.target.checked) routeLayer.addTo(map); else routeLayer.remove();
+});
 
 const bounds = [];
 points.forEach((p, idx) => {
