@@ -182,7 +182,7 @@ footer{color:var(--muted);font-size:.8rem;margin:28px 0 100px;text-align:center;
   <details class="gamebox" id="gamebox">
     <summary>Kleine Pause: Katzen-Lauf</summary>
     <canvas id="game" width="240" height="120" aria-label="Kleines Laufspiel mit einer Katze"></canvas>
-    <p>Tippen oder Leertaste zum Springen. Sushi bringt Punkte, Sakura gibt einen Boost.</p>
+    <p>Tippen oder Leertaste zum Springen. Sushi bringt Punkte, Sakura macht unverwundbar, die Glocke erlaubt einen Doppelsprung.</p>
   </details>
 
   <footer>
@@ -648,46 +648,84 @@ document.getElementById('playlist').innerHTML =
 <script>
 // ---------- Kleines Laufspiel (Katzen-Lauf) ----------
 (function(){
-  const W = 240, H = 120, GY = 100;
+  const W = 240, H = 120, GY = 100, FLOOR = GY-15;
   const cv = document.getElementById('game');
   const ctx = cv.getContext('2d');
   const box = document.getElementById('gamebox');
   const HI_KEY = 'japan-run-hi';
-  const C = {K:'#1f2430', W:'#fffdf8', R:'#b8322a', G:'#e0b84a', O:'#f08a3c', Y:'#ffd27a',
-             S:'#8a8f9a', L:'#b5bac4', N:'#1f3d2e', F:'#ff8a7a', P:'#f7b6c8'};
+  const C = {K:'#1f2430', W:'#fffdf8', B:'#2a2f3d', G:'#e0b84a', Y:'#ffd27a', R:'#b8322a', O:'#f08a3c',
+             S:'#8a8f9a', L:'#b5bac4', N:'#1f3d2e', F:'#ff8a7a', Q:'#ffc0b0', P:'#f7b6c8', M:'#ffd6e2'};
   const SPR = {
-    cat: ['..KK....KK..', '.KWWK..KWWK.', '.KWWKKKKWWK.', '.KWWWWWWWWK.', '.KWKWWWWKWK.',
-          '.KWWWWWWWWK.', '..KWWRRWWK..', '..KWWWWWWK..', '.KWWWWWWWWK.', '.KWWGGGGWWK.', 'KKKKKKKKKKKK'],
+    cat: [
+      '...KK......KK...',
+      '..KBBK....KBBK..',
+      '..KWWKKKKKKWWK..',
+      '..KWWWWWWWWWWK..',
+      '.KWWWWWWWWWWWWK.',
+      '.KWWBWWWWWWBWWK.',
+      '.KWWWWWWWWWWWWK.',
+      '..KWWWWWWWWWWK..',
+      '.KGGGGGGGGGGGGK.',
+      '.KGGGGGYYGGGGGK.',
+      '..KWWWWWWWWWWK..',
+      '..KWWWWWWWWWWK..',
+      '.KWWWWWWWWWWWWK.',
+      '.KWWWWWWWWWWWWK.',
+      '.KKKKKKKKKKKKKK.'
+    ],
     torii: ['RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', '.RR..........RR.', '.RR..........RR.', '.RR..........RR.',
             '.RR..........RR.', '.RR..........RR.', '.RR..........RR.', '.RR..........RR.', '.RR..........RR.',
             '.RR..........RR.', '.RR..........RR.', '.RR..........RR.', 'KKKKKKKKKKKKKKKK'],
     lantern: ['..KK..', '.KOOK.', 'KOYYOK', 'KOYYOK', 'KOOOOK', 'KOOOOK', '.KOOK.', '..KK..', '..KK..', '..KK..'],
     stone: ['..SSSSSSSS..', '.SLLLLLLLLS.', 'SSSSSSSSSSSS', 'KKKKKKKKKKKK'],
-    sushi: ['.FFFFFF.', 'FFFFFFFF', 'NNNNNNNN', 'WWWWWWWW', 'WWWWWWWW'],
-    sakura: ['..PPP..', '.PPPPP.', 'PPPWPPP', '.PPPPP.', '..PPP..', '...K...']
+    sushi: ['..FFFFFFFF..', '.FQQFFFFFFF.', '.FQFFFFFFFF.', 'NNNNNNNNNNNN', 'WWWWWWWWWWWW', 'WWWWWWWWWWWW', '.WWWWWWWWWW.', '..KKKKKKKK..'],
+    sakura: ['..PPP..', '.PPPPP.', 'PPPWPPP', '.PPPPP.', '..PPP..', '...K...'],
+    bell: ['...K...', '..GGG..', '.GYYYG.', '.GYYYG.', 'GGYYYGG', 'GGGGGGG', '...K...']
   };
   const OBS = {
     torii:   {spr:'torii',   w:16, h:14, y:GY-14},
     lantern: {spr:'lantern', w:6,  h:10, y:GY-10},
     stone:   {spr:'stone',   w:12, h:4,  y:GY-4}
   };
+  const ITEM = {
+    sushi:  {spr:'sushi',  w:12, h:8},
+    sakura: {spr:'sakura', w:7,  h:6},
+    bell:   {spr:'bell',   w:7,  h:7}
+  };
   const ZONES = ['Tokio', 'Fuji', 'Kyoto'];
+  const NEON = ['#ff4f8b', '#4fe3ff', '#ffd27a'];
 
-  // Gebäude für den Tokio-Hintergrund (fest pro Seitenaufruf)
+  // Tokio-Häuser mit Fenstern, Neonschildern und Antennen (fest pro Seitenaufruf)
   const BLD = [];
-  for (let i = 0; i < 16; i++) BLD.push({w: 12 + Math.floor(Math.random()*12), h: 18 + Math.floor(Math.random()*30)});
-  const BLD_W = BLD.reduce((a, b) => a + b.w + 2, 0);
+  const BODY = ['#3d4a6b', '#4b5a7a', '#56658a'];
+  for (let i = 0; i < 14; i++){
+    const w = 14 + Math.floor(Math.random()*12), h = 26 + Math.floor(Math.random()*36);
+    const wins = [];
+    for (let dy = 4; dy < h-6; dy += 6)
+      for (let dx = 3; dx < w-4; dx += 5)
+        wins.push({dx, dy, lit: Math.random() < 0.14, blink: Math.random() < 0.04});
+    BLD.push({
+      w, h, wins,
+      col: BODY[Math.floor(Math.random()*BODY.length)],
+      neon: Math.random() < 0.3 ? NEON[Math.floor(Math.random()*NEON.length)] : null,
+      antenna: Math.random() < 0.3
+    });
+  }
+  const BLD_W = BLD.reduce((a, b) => a + b.w + 3, 0);
 
-  let st = 'ready', hi = 0, dist, py, vy, obs, items, gapLeft, itemLeft, boostT, bonus, zone, zoneFlash, frame;
+  let st = 'ready', hi = 0;
+  let dist, py, vy, obs, items, gapLeft, itemLeft, invT, bellT, bonus, zone, zoneFlash, frame, jumpsLeft;
   try { hi = parseInt(localStorage.getItem(HI_KEY), 10) || 0; } catch (e) {}
 
   function resetVars(){
-    dist = 0; py = GY-11; vy = 0; obs = []; items = [];
-    gapLeft = 140; itemLeft = 160; boostT = 0; bonus = 0; zone = 0; zoneFlash = 120; frame = 0;
+    dist = 0; py = FLOOR; vy = 0; obs = []; items = [];
+    gapLeft = 150; itemLeft = 200; invT = 0; bellT = 0; bonus = 0;
+    zone = 0; zoneFlash = 120; frame = 0; jumpsLeft = 1;
   }
   function score(){ return Math.floor(dist/4) + bonus; }
   function hit(a, b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
-  function base(){ return Math.min(3.2, 1.7 + dist/1000); }
+  // Anfangs langsam, mit der Zeit schneller, bis zu einem Maximum
+  function speed(){ return Math.min(3.0, 1.1 + dist/1600); }
 
   function die(){
     st = 'over';
@@ -697,18 +735,24 @@ document.getElementById('playlist').innerHTML =
 
   function act(){
     if (st !== 'run'){ st = 'run'; resetVars(); return; }
-    if (py >= GY-11) vy = -3.4;
+    if (jumpsLeft <= 0) return;
+    const airborne = py < FLOOR - 0.5;
+    vy = airborne ? -3.2 : -3.4;
+    jumpsLeft--;
   }
 
   function update(){
     frame++;
-    const boost = boostT > 0;
-    const move = base() * (boost ? 1.5 : 1);
+    const move = speed();
     dist += move;
-    if (boost) boostT--;
+    if (invT > 0) invT--;
+    if (bellT > 0) bellT--;
 
     vy += 0.18; py += vy;
-    if (py >= GY-11){ py = GY-11; vy = 0; }
+    if (py >= FLOOR){
+      py = FLOOR; vy = 0;
+      jumpsLeft = bellT > 0 ? 2 : 1;
+    }
 
     const z = Math.floor(dist/700) % 3;
     if (z !== zone){ zone = z; zoneFlash = 120; }
@@ -718,32 +762,38 @@ document.getElementById('playlist').innerHTML =
     if (gapLeft <= 0){
       const keys = Object.keys(OBS);
       obs.push({type: keys[Math.floor(Math.random()*keys.length)], x: W+4});
-      gapLeft = 90 + Math.random()*90;
+      gapLeft = 100 + Math.random()*100;
     }
     itemLeft -= move;
     if (itemLeft <= 0){
-      items.push({type: Math.random() < 0.7 ? 'sushi' : 'sakura', x: W+4, y: GY-34 + Math.random()*10, taken: false});
-      itemLeft = 160 + Math.random()*140;
+      const r = Math.random();
+      const type = r < 0.55 ? 'sushi' : (r < 0.8 ? 'sakura' : 'bell');
+      items.push({type, x: W+4, y: GY-38 + Math.random()*10, taken: false});
+      itemLeft = 170 + Math.random()*150;
     }
 
-    const pBox = {x: 32, y: py+2, w: 8, h: 9};
+    const pBox = {x: 31, y: py+3, w: 10, h: 12};
     for (const o of obs) o.x -= move;
     obs = obs.filter(o => o.x + OBS[o.type].w > -4);
-    for (const o of obs){
-      const d = OBS[o.type];
-      if (hit(pBox, {x: o.x+2, y: d.y+1, w: d.w-4, h: d.h-1})){ die(); return; }
+    if (invT <= 0){
+      for (const o of obs){
+        const d = OBS[o.type];
+        if (hit(pBox, {x: o.x+2, y: d.y+1, w: d.w-4, h: d.h-1})){ die(); return; }
+      }
     }
 
     for (const it of items) it.x -= move;
     for (const it of items){
       if (it.taken) continue;
-      const sz = it.type === 'sushi' ? {w:8, h:5} : {w:7, h:6};
-      if (hit(pBox, {x: it.x, y: it.y, w: sz.w, h: sz.h})){
+      const d = ITEM[it.type];
+      if (hit(pBox, {x: it.x, y: it.y, w: d.w, h: d.h})){
         it.taken = true;
-        if (it.type === 'sushi') bonus += 50; else boostT = 240;
+        if (it.type === 'sushi') bonus += 50;
+        else if (it.type === 'sakura') invT = 240;
+        else bellT = 360;
       }
     }
-    items = items.filter(it => it.x > -10 && !it.taken);
+    items = items.filter(it => it.x > -14 && !it.taken);
   }
 
   function drawSprite(rows, x, y){
@@ -758,27 +808,60 @@ document.getElementById('playlist').innerHTML =
     }
   }
 
+  function circle(x, y, r){ ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill(); }
+
+  function drawTree(x){
+    ctx.fillStyle = '#5b3a2e';
+    ctx.fillRect(Math.round(x)-1, GY-14, 3, 14);
+    ctx.fillStyle = C.P; circle(x, GY-19, 9); circle(x-7, GY-14, 6); circle(x+7, GY-14, 6);
+    ctx.fillStyle = C.M; circle(x-2, GY-21, 4);
+  }
+
+  function drawFuji(mx){
+    ctx.fillStyle = '#5d6b85';
+    ctx.beginPath(); ctx.moveTo(mx-78, GY); ctx.lineTo(mx, 30); ctx.lineTo(mx+78, GY); ctx.fill();
+    ctx.fillStyle = '#4a566d';
+    ctx.beginPath(); ctx.moveTo(mx, 30); ctx.lineTo(mx+78, GY); ctx.lineTo(mx, GY); ctx.fill();
+    ctx.fillStyle = C.W;
+    ctx.beginPath();
+    ctx.moveTo(mx, 30); ctx.lineTo(mx-26, 50); ctx.lineTo(mx-16, 46); ctx.lineTo(mx-10, 53);
+    ctx.lineTo(mx-2, 48); ctx.lineTo(mx+6, 54); ctx.lineTo(mx+14, 47); ctx.lineTo(mx+26, 50);
+    ctx.closePath(); ctx.fill();
+    drawTree(mx-62);
+    drawTree(mx+54);
+  }
+
   function drawBg(){
     ctx.fillStyle = zone === 0 ? '#9ad0ec' : zone === 1 ? '#f7c6d4' : '#cfe9b8';
     ctx.fillRect(0, 0, W, H);
 
     if (zone === 0){
-      ctx.fillStyle = '#5b6a8c';
       const off = (dist*0.35) % BLD_W;
       let x = -off, i = 0;
       while (x < W){
-        const b = BLD[i % BLD.length];
-        ctx.fillRect(Math.round(x), GY-b.h, b.w, b.h);
-        x += b.w + 2; i++;
+        const b = BLD[i % BLD.length], bx = Math.round(x);
+        ctx.fillStyle = b.col;
+        ctx.fillRect(bx, GY-b.h, b.w, b.h);
+        ctx.fillStyle = '#6b7aa0';
+        ctx.fillRect(bx, GY-b.h, b.w, 1);
+        for (const w of b.wins){
+          const on = w.lit || (w.blink && ((frame >> 5) % 2 === 0));
+          ctx.fillStyle = on ? C.Y : '#252c42';
+          ctx.fillRect(bx + w.dx, GY-b.h + w.dy, 2, 3);
+        }
+        if (b.neon && ((frame >> 4) + i) % 9 !== 0){
+          ctx.fillStyle = b.neon;
+          ctx.fillRect(bx + 2, GY-b.h + 1, b.w - 4, 1);
+        }
+        if (b.antenna){
+          ctx.fillStyle = C.K;
+          ctx.fillRect(bx + Math.floor(b.w/2), GY-b.h-4, 1, 4);
+        }
+        x += b.w + 3; i++;
       }
     } else if (zone === 1){
       const period = 300, off = (dist*0.2) % period;
-      for (let mx = -period + 120 - off; mx < W + 150; mx += period){
-        ctx.fillStyle = '#6f7d95';
-        ctx.beginPath(); ctx.moveTo(mx-70, GY); ctx.lineTo(mx, 34); ctx.lineTo(mx+70, GY); ctx.fill();
-        ctx.fillStyle = '#fffdf8';
-        ctx.beginPath(); ctx.moveTo(mx-22, 52); ctx.lineTo(mx, 34); ctx.lineTo(mx+22, 52); ctx.fill();
-      }
+      for (let mx = -period + 120 - off; mx < W + 150; mx += period) drawFuji(mx);
     } else {
       const off1 = (dist*0.25) % 180;
       ctx.fillStyle = '#7fae6a';
@@ -802,7 +885,7 @@ document.getElementById('playlist').innerHTML =
     ctx.fillRect(0, GY, W, 1);
     for (let x = -(dist % 12); x < W; x += 12) ctx.fillRect(Math.round(x), GY+6, 5, 1);
 
-    ctx.fillStyle = '#f7b6c8';
+    ctx.fillStyle = C.P;
     for (let i = 0; i < 10; i++){
       const px = (i*53 + frame*(0.5 + i%3*0.2)) % W;
       const pyy = (i*29 + frame*0.25) % (GY-6);
@@ -813,32 +896,43 @@ document.getElementById('playlist').innerHTML =
   function draw(){
     drawBg();
     for (const o of obs) drawSprite(SPR[OBS[o.type].spr], o.x, OBS[o.type].y);
-    for (const it of items) drawSprite(SPR[it.type], it.x, it.y);
+    for (const it of items) drawSprite(SPR[ITEM[it.type].spr], it.x, it.y);
+
+    if (invT > 0){
+      // gestrichelter goldener Rahmen um die Katze
+      ctx.fillStyle = C.Y;
+      for (let i = -2; i < 18; i += 2){
+        ctx.fillRect(30+i, py-3, 1, 1);
+        ctx.fillRect(30+i, py+15, 1, 1);
+      }
+      for (let j = -2; j < 17; j += 2){
+        ctx.fillRect(28, py+j, 1, 1);
+        ctx.fillRect(45, py+j, 1, 1);
+      }
+    }
     drawSprite(SPR.cat, 30, py);
 
     ctx.textBaseline = 'top';
     ctx.font = '8px ui-monospace, Menlo, monospace';
-    ctx.fillStyle = '#1f2430';
+    ctx.fillStyle = C.K;
     ctx.textAlign = 'left';
     ctx.fillText('PUNKTE ' + score(), 6, 6);
     ctx.textAlign = 'right';
     ctx.fillText('HI ' + Math.max(hi, score()), W-6, 6);
-    if (boostT > 0){
-      ctx.fillStyle = '#f08a3c';
-      ctx.textAlign = 'left';
-      ctx.fillText('BOOST', 6, 16);
-    }
+    ctx.textAlign = 'left';
+    if (invT > 0){ ctx.fillStyle = C.O; ctx.fillText('UNVERWUNDBAR ' + Math.ceil(invT/60) + 's', 6, 16); }
+    if (bellT > 0){ ctx.fillStyle = C.O; ctx.fillText('DOPPELSPRUNG ' + Math.ceil(bellT/60) + 's', 6, 26); }
     if (zoneFlash > 0){
-      ctx.fillStyle = '#1f2430';
+      ctx.fillStyle = C.K;
       ctx.textAlign = 'center';
       ctx.font = '10px ui-monospace, Menlo, monospace';
       ctx.fillText(ZONES[zone], W/2, 18);
     }
 
     if (st !== 'run'){
-      ctx.fillStyle = 'rgba(255,253,248,.82)';
+      ctx.fillStyle = 'rgba(255,253,248,.85)';
       ctx.fillRect(40, 34, W-80, 52);
-      ctx.fillStyle = '#1f2430';
+      ctx.fillStyle = C.K;
       ctx.textAlign = 'center';
       ctx.font = '10px ui-monospace, Menlo, monospace';
       if (st === 'ready'){
