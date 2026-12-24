@@ -656,7 +656,7 @@ document.getElementById('playlist').innerHTML =
   const cv = document.getElementById('game');
   const ctx = cv.getContext('2d');
   const box = document.getElementById('gamebox');
-  const HI_KEY = 'japan-run-hi';
+  const HI_KEY = 'japan-run-hi-scenes';
   const C = {K:'#1f2430', W:'#fffdf8', B:'#2a2f3d', G:'#e0b84a', Y:'#ffd27a', R:'#b8322a', O:'#f08a3c',
              S:'#8a8f9a', L:'#b5bac4', N:'#1f3d2e', F:'#ff8a7a', Q:'#ffc0b0', P:'#f7b6c8', M:'#ffd6e2', Z:'#7fae5a', D:'#4f7a3a'};
   const SPR = {
@@ -747,13 +747,13 @@ document.getElementById('playlist').innerHTML =
   }
   const BLD_W = BLD.reduce((a, b) => a + b.w + 3, 0);
 
-  let st = 'ready', hi = 0;
+  let st = 'ready', hiMap = {};
   let dist, py, vy, obs, items, gapLeft, itemLeft, invT, bellT, bonus, frame, jumpsLeft;
   let zone = 0;
   let runLane = 0, runX = 0, runJy = 0, runVy = 0, runJumps = 1, runScroll = 0;
   let runObs = [], runGates = [], runCool = 0, gateCool = 0;
   let runDecor = [], decorCool = 0, petalsOn = true;
-  try { hi = parseInt(localStorage.getItem(HI_KEY), 10) || 0; } catch (e) {}
+  try { hiMap = JSON.parse(localStorage.getItem(HI_KEY)) || {}; } catch (e) { hiMap = {}; }
 
   function resetVars(){
     dist = 0; py = FLOOR; vy = 0; obs = []; items = [];
@@ -771,8 +771,8 @@ document.getElementById('playlist').innerHTML =
 
   function die(){
     st = 'over';
-    hi = Math.max(hi, score());
-    try { localStorage.setItem(HI_KEY, String(hi)); } catch (e) {}
+    hiMap[zone] = Math.max(hiMap[zone] || 0, score());
+    try { localStorage.setItem(HI_KEY, JSON.stringify(hiMap)); } catch (e) {}
   }
 
   function runJump(){
@@ -1025,7 +1025,14 @@ document.getElementById('playlist').innerHTML =
   for (let i = 0; i < 14; i++) BAMBOO.push({x: Math.random()*300, h: 70 + Math.random()*55, t: Math.random() < 0.5 ? 3 : 4});
   const NEONS = ['#ff4f8b', '#4fe3ff', '#ffd27a', '#7dff8a', '#ff7a3d'];
   const OSAKA = [];
-  for (let i = 0; i < 10; i++) OSAKA.push({w: 18 + Math.floor(Math.random()*14), h: 40 + Math.floor(Math.random()*40), col: NEONS[i % NEONS.length], sign: Math.random() < 0.7 ? 'v' : 'h'});
+  for (let i = 0; i < 10; i++){
+    const w = 18 + Math.floor(Math.random()*14), h = 40 + Math.floor(Math.random()*40);
+    const wins = [];
+    for (let dy = 20; dy < h-8; dy += 8)
+      for (let dx = 3; dx < w-3; dx += 6)
+        wins.push({dx, dy, lit: Math.random() < 0.55});
+    OSAKA.push({w, h, wins, col: NEONS[i % NEONS.length], sign: Math.random() < 0.7 ? 'v' : 'h'});
+  }
   const OSAKA_W = OSAKA.reduce((a, b) => a + b.w + 2, 0);
 
   function drawTokio(){
@@ -1109,10 +1116,9 @@ document.getElementById('playlist').innerHTML =
         ctx.fillStyle = '#141a33';
         ctx.fillRect(bx+4, GY-b.h+8, b.w-8, 1);
       }
+      // Fenster brennen dauerhaft, das Muster hängt am Gebäude und wandert mit
       ctx.fillStyle = '#ffd27a';
-      for (let yy = GY-b.h+20; yy < GY-8; yy += 8)
-        for (let xx = bx+3; xx < bx+b.w-3; xx += 6)
-          if (((xx + yy + i) % 3) === 0) ctx.fillRect(xx, yy, 2, 2);
+      for (const w of b.wins) if (w.lit) ctx.fillRect(bx + w.dx, GY-b.h + w.dy, 2, 2);
       x += b.w + 2; i++;
     }
     ctx.strokeStyle = '#d9503a'; ctx.lineWidth = 3;
@@ -1390,7 +1396,7 @@ document.getElementById('playlist').innerHTML =
     ctx.textAlign = 'left';
     ctx.fillText('PUNKTE ' + score(), 6, 6);
     ctx.textAlign = 'right';
-    ctx.fillText('HI ' + Math.max(hi, score()), W-6, 6);
+    ctx.fillText('HI ' + Math.max(hiMap[zone] || 0, score()), W-6, 6);
     ctx.textAlign = 'left';
     if (invT > 0){ ctx.fillStyle = C.O; ctx.fillText('UNVERWUNDBAR ' + Math.ceil(invT/60) + 's', 6, 16); }
     if (bellT > 0){ ctx.fillStyle = C.O; ctx.fillText('DOPPELSPRUNG ' + Math.ceil(bellT/60) + 's', 6, 26); }
