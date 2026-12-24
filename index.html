@@ -131,6 +131,9 @@ h2{font-size:1.1rem;margin:28px 0 8px;font-weight:700;letter-spacing:.01em}
 .gamebox summary::after{content:"▾";float:right;color:var(--muted);transition:transform .25s ease}
 .gamebox[open] summary::after{transform:rotate(180deg)}
 #game{display:block;width:100%;max-width:480px;height:auto;aspect-ratio:2/1;margin:0 auto;image-rendering:pixelated;image-rendering:crisp-edges;border:2px solid var(--ink);border-radius:6px;touch-action:none}
+.scenes{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 10px}
+.scenes button{font:inherit;font-size:.8rem;padding:5px 10px;border:1px solid var(--ink);border-radius:999px;background:var(--card);color:var(--ink);cursor:pointer}
+.scenes button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 .gamebox p{margin:10px 0 0;font-size:.85rem;color:var(--muted);text-align:center}
 
 footer{color:var(--muted);font-size:.8rem;margin:28px 0 100px;text-align:center;line-height:1.5}
@@ -181,8 +184,9 @@ footer{color:var(--muted);font-size:.8rem;margin:28px 0 100px;text-align:center;
 
   <details class="gamebox" id="gamebox">
     <summary>Kleine Pause: Katzen-Lauf</summary>
+    <div class="scenes" id="scenes" role="group" aria-label="Szenerie wählen"></div>
     <canvas id="game" width="240" height="120" aria-label="Kleines Laufspiel mit einer Katze"></canvas>
-    <p>Tippen oder Leertaste zum Springen. Sushi bringt Punkte, Sakura macht unverwundbar, die Glocke erlaubt einen Doppelsprung.</p>
+    <p>Oben eine Szenerie wählen, dann tippen oder Leertaste zum Springen. Sushi bringt Punkte, Sakura macht unverwundbar, die Glocke erlaubt einen Doppelsprung.</p>
   </details>
 
   <footer>
@@ -704,11 +708,10 @@ document.getElementById('playlist').innerHTML =
     sakura: {spr:'sakura', w:11, h:9},
     bell:   {spr:'bell',   w:7,  h:7}
   };
-  // Jedes Level hat eine Szenerie. Pro Level gibt es 900 px Strecke, danach kommt das nächste.
+  // Sieben Szenerien, frei wählbar
   const SCENE_NAMES = ['Tokio', 'Fuji', 'Hanami-Nacht', 'Osaka', 'Bambuswald', 'Shinkansen', 'Fushimi Inari'];
   const SKY = ['#9ad0ec', '#f7c6d4', '#1d2446', '#141a33', '#cfe8d0', '#bfe3f5', '#f5e0d0'];
   const DARK = [false, false, true, true, false, false, false];
-  const LEVEL_LEN = 900;
   const NEON = ['#ff4f8b', '#4fe3ff', '#ffd27a'];
 
   // Tokio: Hochhäuser, kleine Läden mit Satteldach und ein roter Turm (fest pro Seitenaufruf)
@@ -739,13 +742,14 @@ document.getElementById('playlist').innerHTML =
   const BLD_W = BLD.reduce((a, b) => a + b.w + 3, 0);
 
   let st = 'ready', hi = 0;
-  let dist, py, vy, obs, items, gapLeft, itemLeft, invT, bellT, bonus, zone, lvIdx, banner, frame, jumpsLeft;
+  let dist, py, vy, obs, items, gapLeft, itemLeft, invT, bellT, bonus, frame, jumpsLeft;
+  let zone = 0;
   try { hi = parseInt(localStorage.getItem(HI_KEY), 10) || 0; } catch (e) {}
 
   function resetVars(){
     dist = 0; py = FLOOR; vy = 0; obs = []; items = [];
     gapLeft = 150; itemLeft = 200; invT = 0; bellT = 0; bonus = 0;
-    zone = 0; lvIdx = 0; banner = 150; frame = 0; jumpsLeft = 1;
+    frame = 0; jumpsLeft = 1;
   }
   function score(){ return Math.floor(dist/4) + bonus; }
   function hit(a, b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
@@ -778,15 +782,6 @@ document.getElementById('playlist').innerHTML =
       py = FLOOR; vy = 0;
       jumpsLeft = bellT > 0 ? 2 : 1;
     }
-
-    const lv = Math.floor(dist / LEVEL_LEN);
-    if (lv !== lvIdx){
-      lvIdx = lv;
-      zone = lv % SCENES.length;
-      bonus += 100;           // Level-Bonus
-      banner = 150;
-    }
-    if (banner > 0) banner--;
 
     gapLeft -= move;
     if (gapLeft <= 0){
@@ -1163,19 +1158,10 @@ document.getElementById('playlist').innerHTML =
     ctx.textAlign = 'left';
     if (invT > 0){ ctx.fillStyle = C.O; ctx.fillText('UNVERWUNDBAR ' + Math.ceil(invT/60) + 's', 6, 16); }
     if (bellT > 0){ ctx.fillStyle = C.O; ctx.fillText('DOPPELSPRUNG ' + Math.ceil(bellT/60) + 's', 6, 26); }
-    if (banner > 0){
-      ctx.fillStyle = 'rgba(255,253,248,.9)';
-      ctx.fillRect(24, 31, W-48, lvIdx > 0 ? 30 : 15);
-      ctx.fillStyle = C.K;
-      ctx.textAlign = 'center';
-      ctx.font = '10px ui-monospace, Menlo, monospace';
-      ctx.fillText('LEVEL ' + (lvIdx+1) + ' - ' + SCENE_NAMES[zone], W/2, 40);
-      if (lvIdx > 0) ctx.fillText('+100 Level geschafft', W/2, 52);
-    }
-
-    // Fortschritt im aktuellen Level
-    ctx.fillStyle = C.O;
-    ctx.fillRect(0, H-3, Math.round(W * ((dist % LEVEL_LEN) / LEVEL_LEN)), 2);
+    ctx.fillStyle = ink;
+    ctx.textAlign = 'center';
+    ctx.font = '10px ui-monospace, Menlo, monospace';
+    ctx.fillText(SCENE_NAMES[zone], W/2, 18);
 
     if (st !== 'run'){
       ctx.fillStyle = 'rgba(255,253,248,.85)';
@@ -1204,9 +1190,29 @@ document.getElementById('playlist').innerHTML =
     }
     requestAnimationFrame(loop);
   }
+  // Szenen-Knöpfe: Auswahl gilt, bis man eine andere wählt
+  const sceneBtns = SCENE_NAMES.map((name, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = name;
+    b.addEventListener('click', () => {
+      zone = i;
+      st = 'ready';
+      markScene();
+      b.blur();
+    });
+    document.getElementById('scenes').appendChild(b);
+    return b;
+  });
+  function markScene(){
+    sceneBtns.forEach((b, i) => b.setAttribute('aria-pressed', i === zone ? 'true' : 'false'));
+  }
+  markScene();
+
   cv.addEventListener('pointerdown', e => { e.preventDefault(); act(); });
   window.addEventListener('keydown', e => {
     if (!box.open) return;
+    if (e.target && e.target.tagName === 'BUTTON') return;
     if (e.code === 'Space' || e.code === 'ArrowUp'){ e.preventDefault(); act(); }
   });
   loop();
