@@ -809,7 +809,7 @@ document.getElementById('playlist').innerHTML =
 
     // Torii-Tunnel: Tore kommen auf die Katze zu
     for (const g of runGates) g.f += rs;
-    runGates = runGates.filter(g => g.f < 1.35);
+    runGates = runGates.filter(g => g.f < 1.45);
     gateCool -= rs;
     if (gateCool <= 0){ runGates.push({f: 0}); gateCool += 0.2; }
 
@@ -1215,9 +1215,11 @@ document.getElementById('playlist').innerHTML =
     const u = uAt(f), yb = yAt(f);
     const half = 120*u;                       // Pfeiler stehen am Bildrand
     const pw = Math.max(1, Math.round(2 + 6*u));
-    const top = Math.round(yb - 85*u), ph = Math.ceil(85*u) + 1;
+    // Der obere Balken bleibt am oberen Bildrand und wandert nicht aus dem Bild
+    const top = Math.round(Math.max(18, yb - 85*u)), ph = Math.ceil(yb - top) + 1;
+    const y2 = Math.max(34, yb - 70*u);
     const fadeIn = Math.max(0, Math.min(1, (u - 0.08) / 0.3));
-    const fadeOut = Math.max(0, Math.min(1, (1.4 - u) / 0.3));
+    const fadeOut = Math.max(0, Math.min(1, (1.6 - u) / 0.5));
     ctx.globalAlpha = Math.min(fadeIn, fadeOut);
     const xl = Math.round(120 - half), xr = Math.round(120 + half - pw);
     const sock = Math.max(1, Math.round(u));
@@ -1249,7 +1251,7 @@ document.getElementById('playlist').innerHTML =
     ctx.fillRect(Math.round(120 - 2.5*u), top + bt + Math.max(1, Math.round(1.5*u)), Math.max(1, Math.round(5*u)), Math.max(1, Math.round(7*u)));
     // Zweiter Balken (Nuki), dunkler, überragt die Säulen
     ctx.fillStyle = '#a8443a';
-    ctx.fillRect(Math.round(120 - half*0.92), Math.round(yb - 70*u), Math.round(2*half*0.92), Math.max(1, Math.round(1 + 3*u)));
+    ctx.fillRect(Math.round(120 - half*0.92), Math.round(y2), Math.round(2*half*0.92), Math.max(1, Math.round(1 + 3*u)));
     ctx.globalAlpha = 1;
   }
 
