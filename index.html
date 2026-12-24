@@ -714,8 +714,10 @@ document.getElementById('playlist').innerHTML =
   const DARK = [false, false, true, true, false, false, false];
   // Fushimi Inari läuft im Temple-Run-Modus: Blick nach vorn, Bahnen wechseln
   const RUN = 6;
-  const HZ_RUN = 50, FLOOR_RUN = 112, LANE_W = 80;
-  function yAt(f){ return HZ_RUN + (FLOOR_RUN - HZ_RUN) * f; }
+  const HZ_RUN = 50, FLOOR_RUN = 112, LANE_W = 75;
+  // Skalierung: klein am Horizont, wächst zur Kamera hin stark an
+  function uAt(f){ return 0.08 + 0.92 * f * f; }
+  function yAt(f){ return HZ_RUN + 62 * uAt(f); }
   const NEON = ['#ff4f8b', '#4fe3ff', '#ffd27a'];
 
   // Tokio: Hochhäuser, kleine Läden mit Satteldach und ein roter Turm (fest pro Seitenaufruf)
@@ -758,7 +760,7 @@ document.getElementById('playlist').innerHTML =
     frame = 0; jumpsLeft = 1;
     runLane = 0; runX = 0; runJy = 0; runVy = 0; runJumps = 1; runScroll = 0;
     runObs = [];
-    runGates = [0.12, 0.32, 0.52, 0.72, 0.92].map(f => ({f}));
+    runGates = [0.2, 0.4, 0.6, 0.8, 1.0].map(f => ({f}));
     gateCool = 0.2; runCool = 0.6;
   }
   function score(){ return Math.floor(dist/4) + bonus; }
@@ -794,7 +796,7 @@ document.getElementById('playlist').innerHTML =
 
   function updateRun(){
     frame++;
-    const rs = Math.min(0.024, 0.011 + dist/60000);   // Vorrücken pro Bild (Perspektive)
+    const rs = Math.min(0.018, 0.008 + dist/80000);   // Vorrücken pro Bild (Perspektive)
     dist += 2;
     runScroll += rs;
     if (invT > 0) invT--;
@@ -806,7 +808,7 @@ document.getElementById('playlist').innerHTML =
 
     // Torii-Tunnel: Tore kommen auf die Katze zu
     for (const g of runGates) g.f += rs;
-    runGates = runGates.filter(g => g.f < 1.1);
+    runGates = runGates.filter(g => g.f < 1.3);
     gateCool -= rs;
     if (gateCool <= 0){ runGates.push({f: 0}); gateCool += 0.2; }
 
@@ -823,10 +825,10 @@ document.getElementById('playlist').innerHTML =
       else              runObs.push({kind: 'bell', lane, f: 0});
       runCool = 0.6 + Math.random()*0.2;
     }
-    runObs = runObs.filter(o => o.f < 1.1 && !o.taken);
+    runObs = runObs.filter(o => o.f < 1.6 && !o.taken);
 
     for (const o of runObs){
-      if (o.f < 0.9 || o.f > 1.05) continue;
+      if (o.f < 0.95 || o.f > 1.05) continue;
       if (o.kind === 'block' && o.lane === runLane && invT <= 0){ die(); return; }
       if (o.kind === 'low' && runJy < 8 && invT <= 0){ die(); return; }
       if (o.kind === 'sushi' || o.kind === 'sakura' || o.kind === 'bell'){
@@ -1200,32 +1202,37 @@ document.getElementById('playlist').innerHTML =
 
   // Temple-Run-Welt: Weg, Wiese, Torii-Tunnel und Hindernisse von hinten nach vorn
   function drawRunGate(f){
-    const yb = yAt(f);
-    const half = 3 + 92*f, h = 2 + 46*f;
-    const pw = Math.max(1, Math.round(1 + 4*f));
-    ctx.fillStyle = f < 0.5 ? '#a8443a' : '#d9503a';
-    ctx.fillRect(Math.round(120 - half), Math.round(yb - h), pw, Math.ceil(h) + 1);
-    ctx.fillRect(Math.round(120 + half - pw), Math.round(yb - h), pw, Math.ceil(h) + 1);
-    ctx.fillRect(Math.round(120 - half - 4*f), Math.round(yb - h), Math.round(2*half + 8*f), Math.max(1, Math.round(1 + 4*f)));
-    ctx.fillRect(Math.round(120 - half + 2*f), Math.round(yb - h*0.7), Math.round(2*half - 4*f), Math.max(1, Math.round(1 + 2*f)));
+    const u = uAt(f), yb = yAt(f);
+    const half = 120*u;                       // Pfeiler stehen am Bildrand, nah dran füllen sie das Bild
+    const pw = Math.max(1, Math.round(2 + 6*u));
+    const top = Math.round(yb - 45*u), ph = Math.ceil(45*u) + 1;
+    // Sanft ausblenden, sobald das Tor über die Katze hinaus ist (kein hartes Aufblitzen)
+    ctx.globalAlpha = Math.max(0, Math.min(1, (1.4 - u) / 0.3));
+    ctx.fillStyle = '#d9503a';
+    ctx.fillRect(Math.round(120 - half), top, pw, ph);
+    ctx.fillRect(Math.round(120 + half - pw), top, pw, ph);
+    ctx.fillRect(Math.round(120 - half*1.05), top, Math.round(2*half*1.05), Math.max(1, Math.round(1 + 6*u)));
+    ctx.fillStyle = '#a8443a';
+    ctx.fillRect(Math.round(120 - half*0.92), Math.round(yb - 32*u), Math.round(2*half*0.92), Math.max(1, Math.round(1 + 3*u)));
+    ctx.globalAlpha = 1;
   }
 
   function drawRunObj(o){
-    const f = o.f, yb = yAt(f), x = 120 + o.lane*LANE_W*f;
+    const f = o.f, u = uAt(f), yb = yAt(f), x = 120 + o.lane*LANE_W*u;
     if (o.kind === 'block'){
-      const w = 6 + 20*f, h = 2 + 16*f;
+      const w = 30*u, h = 35*u;
       ctx.fillStyle = '#5f6670';
-      ctx.fillRect(Math.round(x - w/2), Math.round(yb - h), Math.round(w), Math.ceil(h));
+      ctx.fillRect(Math.round(x - w/2), Math.round(yb - h), Math.max(1, Math.round(w)), Math.ceil(h));
       ctx.fillStyle = '#b5bac4';
-      ctx.fillRect(Math.round(x - w/2), Math.round(yb - h), Math.round(w), Math.max(1, Math.round(h*0.25)));
+      ctx.fillRect(Math.round(x - w/2), Math.round(yb - h), Math.max(1, Math.round(w)), Math.max(1, Math.round(h*0.25)));
     } else if (o.kind === 'low'){
-      const half = 100*f, h = 1 + 7*f;
+      const half = 130*u, h = 8*u;
       ctx.fillStyle = '#6b4a36';
       ctx.fillRect(Math.round(120 - half), Math.round(yb - h), Math.round(2*half), Math.ceil(h));
       ctx.fillStyle = '#9a6e52';
       ctx.fillRect(Math.round(120 - half), Math.round(yb - h), Math.round(2*half), Math.max(1, Math.round(h*0.3)));
     } else {
-      const r = 1 + 4*f, cy = yb - r - 2*f;
+      const r = 2 + 8*u, cy = yb - r - 4*u;
       ctx.fillStyle = o.kind === 'sushi' ? C.F : o.kind === 'sakura' ? C.P : C.G;
       circle(x, cy, r);
       ctx.fillStyle = C.W;
@@ -1245,14 +1252,18 @@ document.getElementById('playlist').innerHTML =
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#9ec48a';
     ctx.fillRect(0, HZ_RUN, W, H-HZ_RUN);
+    // Weg: läuft vom Horizont bis über den unteren Bildrand
+    const uN = uAt(1.3), yN = yAt(1.3);
     ctx.fillStyle = '#e7c7a6';
-    ctx.beginPath(); ctx.moveTo(116, HZ_RUN); ctx.lineTo(124, HZ_RUN); ctx.lineTo(W+60, H); ctx.lineTo(-60, H);
+    ctx.beginPath();
+    ctx.moveTo(119, HZ_RUN); ctx.lineTo(121, HZ_RUN);
+    ctx.lineTo(120 + 150*uN, yN); ctx.lineTo(120 - 150*uN, yN);
     ctx.closePath(); ctx.fill();
-    // Querlinien auf dem Weg, sie laufen auf den Spieler zu
+    // Querlinien auf dem Weg laufen auf die Katze zu
     ctx.fillStyle = '#d6b58f';
     for (let k = 0; k < 6; k++){
       const f = (k/6 + runScroll) % 1;
-      const half = 4 + 150*f;
+      const half = 150*uAt(f);
       ctx.fillRect(Math.round(120 - half), Math.round(yAt(f)), Math.round(2*half), 1);
     }
     // Von hinten nach vorn zeichnen
