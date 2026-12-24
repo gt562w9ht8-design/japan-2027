@@ -1205,20 +1205,23 @@ document.getElementById('playlist').innerHTML =
     const u = uAt(f), yb = yAt(f);
     const half = 120*u;                       // Pfeiler stehen am Bildrand, nah dran füllen sie das Bild
     const pw = Math.max(1, Math.round(2 + 6*u));
-    const top = Math.round(yb - 45*u), ph = Math.ceil(45*u) + 1;
-    // Sanft ausblenden, sobald das Tor über die Katze hinaus ist (kein hartes Aufblitzen)
-    ctx.globalAlpha = Math.max(0, Math.min(1, (1.4 - u) / 0.3));
+    const top = Math.round(yb - 85*u), ph = Math.ceil(85*u) + 1;
+    // Weich ein- und ausblenden: kein hartes Aufblitzen am Horizont oder beim Vorbeigehen
+    const fadeIn = Math.max(0, Math.min(1, (u - 0.08) / 0.3));
+    const fadeOut = Math.max(0, Math.min(1, (1.4 - u) / 0.3));
+    ctx.globalAlpha = Math.min(fadeIn, fadeOut);
     ctx.fillStyle = '#d9503a';
     ctx.fillRect(Math.round(120 - half), top, pw, ph);
     ctx.fillRect(Math.round(120 + half - pw), top, pw, ph);
     ctx.fillRect(Math.round(120 - half*1.05), top, Math.round(2*half*1.05), Math.max(1, Math.round(1 + 6*u)));
     ctx.fillStyle = '#a8443a';
-    ctx.fillRect(Math.round(120 - half*0.92), Math.round(yb - 32*u), Math.round(2*half*0.92), Math.max(1, Math.round(1 + 3*u)));
+    ctx.fillRect(Math.round(120 - half*0.92), Math.round(yb - 70*u), Math.round(2*half*0.92), Math.max(1, Math.round(1 + 3*u)));
     ctx.globalAlpha = 1;
   }
 
   function drawRunObj(o){
     const f = o.f, u = uAt(f), yb = yAt(f), x = 120 + o.lane*LANE_W*u;
+    ctx.globalAlpha = Math.max(0, Math.min(1, (u - 0.08) / 0.3));
     if (o.kind === 'block'){
       const w = 30*u, h = 35*u;
       ctx.fillStyle = '#5f6670';
@@ -1238,6 +1241,7 @@ document.getElementById('playlist').innerHTML =
       ctx.fillStyle = C.W;
       circle(x, cy, r*0.45);
     }
+    ctx.globalAlpha = 1;
   }
 
   function drawRunWorld(){
