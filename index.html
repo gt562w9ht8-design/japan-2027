@@ -1264,20 +1264,28 @@ document.getElementById('playlist').innerHTML =
   }
 
   function drawRunDecor(d){
-    const u = uAt(d.f), yb = yAt(d.f), x = 120 + d.side*(d.kind === 'tree' ? 112 : 105)*u;
+    const u = uAt(d.f), yb = yAt(d.f), x = 120 + d.side*(d.kind === 'tree' ? 128 : 105)*u;
     ctx.globalAlpha = Math.max(0, Math.min(1, (u - 0.08) / 0.3));
     if (d.kind === 'tree'){
-      // Herbstbaum am Wegrand, Rot, Orange und Gelb
-      const tr = 18*u;
-      ctx.fillStyle = '#6b4a3e';
-      ctx.fillRect(Math.round(x - 2*u), Math.round(yb - 30*u), Math.max(1, Math.round(4*u)), Math.ceil(30*u));
-      ctx.fillStyle = '#b8322a';
-      circle(x, yb - 42*u, tr);
-      ctx.fillStyle = '#e0703a';
-      circle(x - tr*0.3, yb - 44*u, tr*0.8);
-      circle(x + tr*0.35, yb - 40*u, tr*0.75);
-      ctx.fillStyle = '#f2b33d';
-      circle(x - tr*0.2, yb - 50*u, tr*0.35);
+      // Herbstbaum in der Wiese: Stamm mit Verzweigung, Krone aus mehreren Büscheln
+      const R = 6*u;
+      ctx.fillStyle = '#5a3a2e';
+      ctx.beginPath();
+      ctx.moveTo(x - 2.5*u, yb); ctx.lineTo(x + 2.5*u, yb);
+      ctx.lineTo(x + 1.2*u, yb - 30*u); ctx.lineTo(x - 1.2*u, yb - 30*u);
+      ctx.closePath(); ctx.fill();
+      ctx.fillRect(Math.round(x), Math.round(yb - 34*u), Math.max(1, Math.round(4*u)), Math.max(1, Math.round(2*u)));
+      const cols = ['#b8322a', '#e0703a', '#f2b33d'];
+      const cy = yb - 44*u;
+      for (let k = 0; k < 7; k++){
+        const a = k * Math.PI*2/7 + 0.3;
+        ctx.fillStyle = cols[k % 3];
+        circle(x + Math.cos(a)*8*u, cy + Math.sin(a)*5*u, R*(0.9 + 0.2*((k*5) % 3)/2));
+      }
+      ctx.fillStyle = cols[1];
+      circle(x, cy, R*1.2);
+      ctx.fillStyle = cols[2];
+      circle(x - 2*u, cy - 2.5*u, R*0.45);
     } else if (d.kind === 'fox'){
       // Steinfuchs mit rotem Lätzchen
       const h = 30*u, w = 12*u;
@@ -1310,7 +1318,7 @@ document.getElementById('playlist').innerHTML =
       ctx.fillStyle = '#b5bac4';
       ctx.fillRect(Math.round(x - w/2), Math.round(yb - h), Math.max(1, Math.round(w)), Math.max(1, Math.round(h*0.25)));
     } else if (o.kind === 'low'){
-      const half = 130*u, h = 8*u;
+      const half = 95*u, h = 8*u;
       ctx.fillStyle = '#6b4a36';
       ctx.fillRect(Math.round(120 - half), Math.round(yb - h), Math.round(2*half), Math.ceil(h));
       ctx.fillStyle = '#9a6e52';
@@ -1342,13 +1350,13 @@ document.getElementById('playlist').innerHTML =
     ctx.fillStyle = '#e7c7a6';
     ctx.beginPath();
     ctx.moveTo(119, HZ_RUN); ctx.lineTo(121, HZ_RUN);
-    ctx.lineTo(120 + 150*uN, yN); ctx.lineTo(120 - 150*uN, yN);
+    ctx.lineTo(120 + 95*uN, yN); ctx.lineTo(120 - 95*uN, yN);
     ctx.closePath(); ctx.fill();
     // Querlinien auf dem Weg laufen auf die Katze zu
     ctx.fillStyle = '#d6b58f';
     for (let k = 0; k < 6; k++){
       const f = (k/6 + runScroll) % 1;
-      const half = 150*uAt(f);
+      const half = 95*uAt(f);
       ctx.fillRect(Math.round(120 - half), Math.round(yAt(f)), Math.round(2*half), 1);
     }
     // Von hinten nach vorn zeichnen
