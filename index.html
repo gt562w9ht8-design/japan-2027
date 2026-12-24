@@ -1267,16 +1267,16 @@ document.getElementById('playlist').innerHTML =
     const u = uAt(d.f), yb = yAt(d.f), x = 120 + d.side*(d.kind === 'tree' ? 112 : 105)*u;
     ctx.globalAlpha = Math.max(0, Math.min(1, (u - 0.08) / 0.3));
     if (d.kind === 'tree'){
-      // Kirschblütenbaum am Wegrand, dezente Farben
+      // Herbstbaum am Wegrand, Rot, Orange und Gelb
       const tr = 18*u;
       ctx.fillStyle = '#6b4a3e';
       ctx.fillRect(Math.round(x - 2*u), Math.round(yb - 30*u), Math.max(1, Math.round(4*u)), Math.ceil(30*u));
-      ctx.fillStyle = '#e8a0b8';
+      ctx.fillStyle = '#b8322a';
       circle(x, yb - 42*u, tr);
-      ctx.fillStyle = C.P;
+      ctx.fillStyle = '#e0703a';
       circle(x - tr*0.3, yb - 44*u, tr*0.8);
       circle(x + tr*0.35, yb - 40*u, tr*0.75);
-      ctx.fillStyle = C.M;
+      ctx.fillStyle = '#f2b33d';
       circle(x - tr*0.2, yb - 50*u, tr*0.35);
     } else if (d.kind === 'fox'){
       // Steinfuchs mit rotem Lätzchen
