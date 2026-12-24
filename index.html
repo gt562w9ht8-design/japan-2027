@@ -186,7 +186,7 @@ footer{color:var(--muted);font-size:.8rem;margin:28px 0 100px;text-align:center;
     <summary>Kleine Pause: Katzen-Lauf</summary>
     <div class="scenes" id="scenes" role="group" aria-label="Szenerie wählen"></div>
     <canvas id="game" width="240" height="120" aria-label="Kleines Laufspiel mit einer Katze"></canvas>
-    <p>Oben eine Szenerie wählen, dann tippen oder Leertaste zum Springen. Sushi bringt Punkte, Sakura macht unverwundbar, die Glocke erlaubt einen Doppelsprung.</p>
+    <p>Oben eine Szenerie wählen, dann tippen oder Leertaste zum Springen. Im Fushimi-Inari-Lauf nach links oder rechts wischen bzw. Pfeiltasten nutzen. Sushi bringt Punkte, Sakura macht unverwundbar, die Glocke erlaubt einen Doppelsprung.</p>
   </details>
 
   <footer>
@@ -712,6 +712,10 @@ document.getElementById('playlist').innerHTML =
   const SCENE_NAMES = ['Tokio', 'Fuji', 'Hanami-Nacht', 'Osaka', 'Bambuswald', 'Shinkansen', 'Fushimi Inari'];
   const SKY = ['#9ad0ec', '#f7c6d4', '#1d2446', '#141a33', '#cfe8d0', '#bfe3f5', '#f5e0d0'];
   const DARK = [false, false, true, true, false, false, false];
+  // Fushimi Inari läuft im Temple-Run-Modus: Blick nach vorn, Bahnen wechseln
+  const RUN = 6;
+  const HZ_RUN = 50, FLOOR_RUN = 112, LANE_W = 80;
+  function yAt(f){ return HZ_RUN + (FLOOR_RUN - HZ_RUN) * f; }
   const NEON = ['#ff4f8b', '#4fe3ff', '#ffd27a'];
 
   // Tokio: Hochhäuser, kleine Läden mit Satteldach und ein roter Turm (fest pro Seitenaufruf)
@@ -744,12 +748,18 @@ document.getElementById('playlist').innerHTML =
   let st = 'ready', hi = 0;
   let dist, py, vy, obs, items, gapLeft, itemLeft, invT, bellT, bonus, frame, jumpsLeft;
   let zone = 0;
+  let runLane = 0, runX = 0, runJy = 0, runVy = 0, runJumps = 1, runScroll = 0;
+  let runObs = [], runGates = [], runCool = 0, gateCool = 0;
   try { hi = parseInt(localStorage.getItem(HI_KEY), 10) || 0; } catch (e) {}
 
   function resetVars(){
     dist = 0; py = FLOOR; vy = 0; obs = []; items = [];
     gapLeft = 150; itemLeft = 200; invT = 0; bellT = 0; bonus = 0;
     frame = 0; jumpsLeft = 1;
+    runLane = 0; runX = 0; runJy = 0; runVy = 0; runJumps = 1; runScroll = 0;
+    runObs = [];
+    runGates = [0.12, 0.32, 0.52, 0.72, 0.92].map(f => ({f}));
+    gateCool = 0.2; runCool = 0.6;
   }
   function score(){ return Math.floor(dist/4) + bonus; }
   function hit(a, b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
@@ -762,15 +772,75 @@ document.getElementById('playlist').innerHTML =
     try { localStorage.setItem(HI_KEY, String(hi)); } catch (e) {}
   }
 
+  function runJump(){
+    if (runJumps <= 0) return;
+    runVy = 2.6;
+    runJumps--;
+  }
+  function runMove(dir){
+    if (st === 'run') runLane = Math.max(-1, Math.min(1, runLane + dir));
+  }
+
   function act(){
     if (st !== 'run'){ st = 'run'; resetVars(); return; }
+    if (zone === RUN){ runJump(); return; }
     if (jumpsLeft <= 0) return;
     const airborne = py < FLOOR - 0.5;
     vy = airborne ? -3.2 : -3.4;
     jumpsLeft--;
   }
 
-  function update(){
+  function update(){ if (zone === RUN) updateRun(); else updateSide(); }
+
+  function updateRun(){
+    frame++;
+    const rs = Math.min(0.024, 0.011 + dist/60000);   // Vorrücken pro Bild (Perspektive)
+    dist += 2;
+    runScroll += rs;
+    if (invT > 0) invT--;
+    if (bellT > 0) bellT--;
+    runX += (runLane - runX) * 0.25;
+
+    runVy -= 0.2; runJy += runVy;
+    if (runJy <= 0){ runJy = 0; runVy = 0; runJumps = bellT > 0 ? 2 : 1; }
+
+    // Torii-Tunnel: Tore kommen auf die Katze zu
+    for (const g of runGates) g.f += rs;
+    runGates = runGates.filter(g => g.f < 1.1);
+    gateCool -= rs;
+    if (gateCool <= 0){ runGates.push({f: 0}); gateCool += 0.2; }
+
+    // Hindernisse, Sushi und Power-ups
+    for (const o of runObs) o.f += rs;
+    runCool -= rs;
+    if (runCool <= 0){
+      const r = Math.random();
+      const lane = [-1, 0, 1][Math.floor(Math.random()*3)];
+      if (r < 0.5)      runObs.push({kind: 'block', lane, f: 0});
+      else if (r < 0.7) runObs.push({kind: 'low', lane: 0, f: 0});
+      else if (r < 0.9) for (let k = 0; k < 4; k++) runObs.push({kind: 'sushi', lane, f: -0.05*k});
+      else if (r < 0.95) runObs.push({kind: 'sakura', lane, f: 0});
+      else              runObs.push({kind: 'bell', lane, f: 0});
+      runCool = 0.6 + Math.random()*0.2;
+    }
+    runObs = runObs.filter(o => o.f < 1.1 && !o.taken);
+
+    for (const o of runObs){
+      if (o.f < 0.9 || o.f > 1.05) continue;
+      if (o.kind === 'block' && o.lane === runLane && invT <= 0){ die(); return; }
+      if (o.kind === 'low' && runJy < 8 && invT <= 0){ die(); return; }
+      if (o.kind === 'sushi' || o.kind === 'sakura' || o.kind === 'bell'){
+        if (o.lane === runLane){
+          o.taken = true;
+          if (o.kind === 'sushi') bonus += 50;
+          else if (o.kind === 'sakura') invT = 240;
+          else bellT = 360;
+        }
+      }
+    }
+  }
+
+  function updateSide(){
     frame++;
     const move = speed();
     dist += move;
@@ -1128,7 +1198,86 @@ document.getElementById('playlist').innerHTML =
     }
   }
 
+  // Temple-Run-Welt: Weg, Wiese, Torii-Tunnel und Hindernisse von hinten nach vorn
+  function drawRunGate(f){
+    const yb = yAt(f);
+    const half = 3 + 92*f, h = 2 + 46*f;
+    const pw = Math.max(1, Math.round(1 + 4*f));
+    ctx.fillStyle = f < 0.5 ? '#a8443a' : '#d9503a';
+    ctx.fillRect(Math.round(120 - half), Math.round(yb - h), pw, Math.ceil(h) + 1);
+    ctx.fillRect(Math.round(120 + half - pw), Math.round(yb - h), pw, Math.ceil(h) + 1);
+    ctx.fillRect(Math.round(120 - half - 4*f), Math.round(yb - h), Math.round(2*half + 8*f), Math.max(1, Math.round(1 + 4*f)));
+    ctx.fillRect(Math.round(120 - half + 2*f), Math.round(yb - h*0.7), Math.round(2*half - 4*f), Math.max(1, Math.round(1 + 2*f)));
+  }
+
+  function drawRunObj(o){
+    const f = o.f, yb = yAt(f), x = 120 + o.lane*LANE_W*f;
+    if (o.kind === 'block'){
+      const w = 6 + 20*f, h = 2 + 16*f;
+      ctx.fillStyle = '#5f6670';
+      ctx.fillRect(Math.round(x - w/2), Math.round(yb - h), Math.round(w), Math.ceil(h));
+      ctx.fillStyle = '#b5bac4';
+      ctx.fillRect(Math.round(x - w/2), Math.round(yb - h), Math.round(w), Math.max(1, Math.round(h*0.25)));
+    } else if (o.kind === 'low'){
+      const half = 100*f, h = 1 + 7*f;
+      ctx.fillStyle = '#6b4a36';
+      ctx.fillRect(Math.round(120 - half), Math.round(yb - h), Math.round(2*half), Math.ceil(h));
+      ctx.fillStyle = '#9a6e52';
+      ctx.fillRect(Math.round(120 - half), Math.round(yb - h), Math.round(2*half), Math.max(1, Math.round(h*0.3)));
+    } else {
+      const r = 1 + 4*f, cy = yb - r - 2*f;
+      ctx.fillStyle = o.kind === 'sushi' ? C.F : o.kind === 'sakura' ? C.P : C.G;
+      circle(x, cy, r);
+      ctx.fillStyle = C.W;
+      circle(x, cy, r*0.45);
+    }
+  }
+
+  function drawRunWorld(){
+    ctx.fillStyle = SKY[RUN];
+    ctx.fillRect(0, 0, W, HZ_RUN);
+    ctx.fillStyle = '#f7c6d4';
+    circle(120, 30, 8);
+    ctx.fillStyle = '#8fa98a';
+    ctx.beginPath();
+    ctx.moveTo(0, HZ_RUN); ctx.lineTo(24, HZ_RUN-9); ctx.lineTo(60, HZ_RUN-3); ctx.lineTo(96, HZ_RUN-8);
+    ctx.lineTo(150, HZ_RUN-2); ctx.lineTo(190, HZ_RUN-10); ctx.lineTo(W, HZ_RUN);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#9ec48a';
+    ctx.fillRect(0, HZ_RUN, W, H-HZ_RUN);
+    ctx.fillStyle = '#e7c7a6';
+    ctx.beginPath(); ctx.moveTo(116, HZ_RUN); ctx.lineTo(124, HZ_RUN); ctx.lineTo(W+60, H); ctx.lineTo(-60, H);
+    ctx.closePath(); ctx.fill();
+    // Querlinien auf dem Weg, sie laufen auf den Spieler zu
+    ctx.fillStyle = '#d6b58f';
+    for (let k = 0; k < 6; k++){
+      const f = (k/6 + runScroll) % 1;
+      const half = 4 + 150*f;
+      ctx.fillRect(Math.round(120 - half), Math.round(yAt(f)), Math.round(2*half), 1);
+    }
+    // Von hinten nach vorn zeichnen
+    const list = [];
+    for (const g of runGates) list.push({f: g.f, gate: true});
+    for (const o of runObs) if (o.f >= 0) list.push(o);
+    list.sort((a, b) => a.f - b.f);
+    for (const it of list){
+      if (it.gate) drawRunGate(it.f); else drawRunObj(it);
+    }
+    // Katze von hinten
+    const px = Math.round(120 + runX*LANE_W) - 8;
+    const pyc = FLOOR_RUN - 15 - Math.round(runJy);
+    ctx.fillStyle = 'rgba(31,36,48,0.25)';
+    ctx.fillRect(px + 3, FLOOR_RUN, 10, 2);
+    if (invT > 0){
+      ctx.fillStyle = C.Y;
+      for (let i = -2; i < 18; i += 2){ ctx.fillRect(px+i, pyc-3, 1, 1); ctx.fillRect(px+i, pyc+15, 1, 1); }
+      for (let j = -2; j < 17; j += 2){ ctx.fillRect(px-2, pyc+j, 1, 1); ctx.fillRect(px+17, pyc+j, 1, 1); }
+    }
+    drawSprite(SPR.cat, px, pyc);
+  }
+
   function draw(){
+    if (zone === RUN){ drawRunWorld(); } else {
     drawBg();
     for (const o of obs) drawSprite(SPR[OBS[o.type].spr], o.x, OBS[o.type].y);
     for (const it of items) drawSprite(SPR[ITEM[it.type].spr], it.x, it.y);
@@ -1146,6 +1295,7 @@ document.getElementById('playlist').innerHTML =
       }
     }
     drawSprite(SPR.cat, 30, py);
+    }
 
     ctx.textBaseline = 'top';
     ctx.font = '8px ui-monospace, Menlo, monospace';
@@ -1209,10 +1359,28 @@ document.getElementById('playlist').innerHTML =
   }
   markScene();
 
-  cv.addEventListener('pointerdown', e => { e.preventDefault(); act(); });
+  let touchStart = null;
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (zone !== RUN || st !== 'run'){ act(); return; }
+    touchStart = {x: e.clientX, y: e.clientY};
+  });
+  cv.addEventListener('pointerup', e => {
+    if (!touchStart) return;
+    const dx = e.clientX - touchStart.x, dy = e.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy)) runMove(dx < 0 ? -1 : 1);
+    else if (dy < -24) runJump();
+    else act();
+  });
+  cv.addEventListener('pointercancel', () => { touchStart = null; });
   window.addEventListener('keydown', e => {
     if (!box.open) return;
     if (e.target && e.target.tagName === 'BUTTON') return;
+    if (zone === RUN && st === 'run'){
+      if (e.code === 'ArrowLeft'){ e.preventDefault(); runMove(-1); return; }
+      if (e.code === 'ArrowRight'){ e.preventDefault(); runMove(1); return; }
+    }
     if (e.code === 'Space' || e.code === 'ArrowUp'){ e.preventDefault(); act(); }
   });
   loop();
