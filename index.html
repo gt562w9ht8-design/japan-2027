@@ -654,7 +654,7 @@ document.getElementById('playlist').innerHTML =
   const box = document.getElementById('gamebox');
   const HI_KEY = 'japan-run-hi';
   const C = {K:'#1f2430', W:'#fffdf8', B:'#2a2f3d', G:'#e0b84a', Y:'#ffd27a', R:'#b8322a', O:'#f08a3c',
-             S:'#8a8f9a', L:'#b5bac4', N:'#1f3d2e', F:'#ff8a7a', Q:'#ffc0b0', P:'#f7b6c8', M:'#ffd6e2'};
+             S:'#8a8f9a', L:'#b5bac4', N:'#1f3d2e', F:'#ff8a7a', Q:'#ffc0b0', P:'#f7b6c8', M:'#ffd6e2', Z:'#7fae5a', D:'#4f7a3a'};
   const SPR = {
     cat: [
       '...KK......KK...',
@@ -680,21 +680,35 @@ document.getElementById('playlist').innerHTML =
     stone: ['..SSSSSSSS..', '.SLLLLLLLLS.', 'SSSSSSSSSSSS', 'KKKKKKKKKKKK'],
     sushi: ['..FFFFFFFF..', '.FQQFFFFFFF.', '.FQFFFFFFFF.', 'NNNNNNNNNNNN', 'WWWWWWWWWWWW', 'WWWWWWWWWWWW', '.WWWWWWWWWW.', '..KKKKKKKK..'],
     sakura: ['...PPPPP...', '..PMMMMMP..', '.PMMWWWMMP.', 'PMMWWYWWMMP', 'PMWWYYYWWMP', 'PMMWWYWWMMP', '.PMMWWWMMP.', '..PMMMMMP..', '...PPPPP...'],
+    bamboo: Array.from({length: 20}, (_, r) => r % 6 === 5 ? '..DDDD..' : '..ZZZZ..'),
     bell: ['...K...', '..GGG..', '.GYYYG.', '.GYYYG.', 'GGYYYGG', 'GGGGGGG', '...K...']
   };
   const OBS = {
     torii:   {spr:'torii',   w:16, h:14, y:GY-14},
     lantern: {spr:'lantern', w:6,  h:10, y:GY-10},
-    stone:   {spr:'stone',   w:12, h:4,  y:GY-4}
+    stone:   {spr:'stone',   w:12, h:4,  y:GY-4},
+    bamboo:  {spr:'bamboo',  w:8,  h:20, y:GY-20}
   };
+  // Welche Hindernisse in welcher Szenerie vorkommen
+  const OBS_BY_SCENE = [
+    ['torii', 'lantern', 'stone'],
+    ['stone', 'lantern'],
+    ['torii', 'lantern'],
+    ['lantern', 'stone', 'torii'],
+    ['bamboo', 'bamboo', 'stone'],
+    ['stone', 'lantern'],
+    ['torii', 'stone']
+  ];
   const ITEM = {
     sushi:  {spr:'sushi',  w:12, h:8},
     sakura: {spr:'sakura', w:11, h:9},
     bell:   {spr:'bell',   w:7,  h:7}
   };
-  const SCENE_NAMES = ['Tokio', 'Fuji', 'Kyoto', 'Hanami-Nacht', 'Osaka', 'Bambuswald', 'Shinkansen', 'Fushimi Inari'];
-  const SKY = ['#9ad0ec', '#f7c6d4', '#cfe9b8', '#1d2446', '#141a33', '#cfe8d0', '#bfe3f5', '#f5e0d0'];
-  const DARK = [false, false, false, true, true, false, false, false];
+  // Jedes Level hat eine Szenerie. Pro Level gibt es 900 px Strecke, danach kommt das nächste.
+  const SCENE_NAMES = ['Tokio', 'Fuji', 'Hanami-Nacht', 'Osaka', 'Bambuswald', 'Shinkansen', 'Fushimi Inari'];
+  const SKY = ['#9ad0ec', '#f7c6d4', '#1d2446', '#141a33', '#cfe8d0', '#bfe3f5', '#f5e0d0'];
+  const DARK = [false, false, true, true, false, false, false];
+  const LEVEL_LEN = 900;
   const NEON = ['#ff4f8b', '#4fe3ff', '#ffd27a'];
 
   // Tokio: Hochhäuser, kleine Läden mit Satteldach und ein roter Turm (fest pro Seitenaufruf)
@@ -725,13 +739,13 @@ document.getElementById('playlist').innerHTML =
   const BLD_W = BLD.reduce((a, b) => a + b.w + 3, 0);
 
   let st = 'ready', hi = 0;
-  let dist, py, vy, obs, items, gapLeft, itemLeft, invT, bellT, bonus, zone, zoneFlash, frame, jumpsLeft;
+  let dist, py, vy, obs, items, gapLeft, itemLeft, invT, bellT, bonus, zone, lvIdx, banner, frame, jumpsLeft;
   try { hi = parseInt(localStorage.getItem(HI_KEY), 10) || 0; } catch (e) {}
 
   function resetVars(){
     dist = 0; py = FLOOR; vy = 0; obs = []; items = [];
     gapLeft = 150; itemLeft = 200; invT = 0; bellT = 0; bonus = 0;
-    zone = 0; zoneFlash = 120; frame = 0; jumpsLeft = 1;
+    zone = 0; lvIdx = 0; banner = 150; frame = 0; jumpsLeft = 1;
   }
   function score(){ return Math.floor(dist/4) + bonus; }
   function hit(a, b){ return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y; }
@@ -765,14 +779,19 @@ document.getElementById('playlist').innerHTML =
       jumpsLeft = bellT > 0 ? 2 : 1;
     }
 
-    const z = Math.floor(dist/700) % SCENE_NAMES.length;
-    if (z !== zone){ zone = z; zoneFlash = 120; }
-    if (zoneFlash > 0) zoneFlash--;
+    const lv = Math.floor(dist / LEVEL_LEN);
+    if (lv !== lvIdx){
+      lvIdx = lv;
+      zone = lv % SCENES.length;
+      bonus += 100;           // Level-Bonus
+      banner = 150;
+    }
+    if (banner > 0) banner--;
 
     gapLeft -= move;
     if (gapLeft <= 0){
-      const keys = Object.keys(OBS);
-      obs.push({type: keys[Math.floor(Math.random()*keys.length)], x: W+4});
+      const allowed = OBS_BY_SCENE[zone];
+      obs.push({type: allowed[Math.floor(Math.random()*allowed.length)], x: W+4});
       gapLeft = 100 + Math.random()*100;
     }
     itemLeft -= move;
@@ -922,18 +941,6 @@ document.getElementById('playlist').innerHTML =
     ctx.closePath(); ctx.fill();
   }
 
-  // Pagode: zwei Dachstufen mit Spitze
-  function drawPagoda(x){
-    ctx.fillStyle = '#f3ead8';
-    ctx.fillRect(x+3, GY-30, 10, 8);
-    ctx.fillRect(x+2, GY-18, 12, 18);
-    ctx.fillStyle = '#8f3b2e';
-    ctx.beginPath(); ctx.moveTo(x+1, GY-30); ctx.lineTo(x+15, GY-30); ctx.lineTo(x+18, GY-34); ctx.lineTo(x-2, GY-34); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x-4, GY-18); ctx.lineTo(x+18, GY-18); ctx.lineTo(x+14, GY-22); ctx.lineTo(x, GY-22); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = C.Y;
-    ctx.fillRect(x+7, GY-38, 2, 4);
-  }
-
   // ----- Szenen -----
   const STARS = [];
   for (let i = 0; i < 16; i++) STARS.push({x: Math.random()*W, y: Math.random()*48, tw: Math.random()*60});
@@ -967,14 +974,6 @@ document.getElementById('playlist').innerHTML =
     ctx.fillStyle = '#86c07a';
     for (let x = -50 - hoff; x < W + 70; x += 70){ ctx.beginPath(); ctx.arc(x+35, GY, 12, Math.PI, 0); ctx.fill(); }
     xs.forEach(mx => { drawTree(mx-62); drawTree(mx+54); });
-  }
-
-  function drawKyotoScene(){
-    const off1 = (dist*0.25) % 180;
-    ctx.fillStyle = '#7fae6a';
-    for (let x = -180 - off1; x < W + 180; x += 180){ ctx.beginPath(); ctx.arc(x+60, GY, 46, Math.PI, 0); ctx.fill(); }
-    const off2 = (dist*0.35) % 200;
-    for (let x = 40 - off2; x < W + 40; x += 200) drawPagoda(x);
   }
 
   // Hanami: Nachthimmel, Mond, Kirschbäume mit Papierlaternen
@@ -1112,7 +1111,7 @@ document.getElementById('playlist').innerHTML =
     }
   }
 
-  const SCENES = [drawTokio, drawFujiScene, drawKyotoScene, drawHanami, drawOsaka, drawBambus, drawShinkansen, drawFushimi];
+  const SCENES = [drawTokio, drawFujiScene, drawHanami, drawOsaka, drawBambus, drawShinkansen, drawFushimi];
 
   function drawBg(){
     ctx.fillStyle = SKY[zone];
@@ -1127,7 +1126,8 @@ document.getElementById('playlist').innerHTML =
 
     ctx.fillStyle = C.P;
     for (let i = 0; i < 10; i++){
-      const px = (i*53 + frame*(0.5 + i%3*0.2)) % W;
+      const gust = zone === 2 ? 2.4 : 1;   // Hanami: Wind weht die Blüten schneller
+      const px = (i*53 + frame*(0.5 + i%3*0.2)*gust) % W;
       const pyy = (i*29 + frame*0.25) % (GY-6);
       ctx.fillRect(Math.round(px), Math.round(pyy), 2, 1);
     }
@@ -1163,12 +1163,19 @@ document.getElementById('playlist').innerHTML =
     ctx.textAlign = 'left';
     if (invT > 0){ ctx.fillStyle = C.O; ctx.fillText('UNVERWUNDBAR ' + Math.ceil(invT/60) + 's', 6, 16); }
     if (bellT > 0){ ctx.fillStyle = C.O; ctx.fillText('DOPPELSPRUNG ' + Math.ceil(bellT/60) + 's', 6, 26); }
-    if (zoneFlash > 0){
-      ctx.fillStyle = ink;
+    if (banner > 0){
+      ctx.fillStyle = 'rgba(255,253,248,.9)';
+      ctx.fillRect(24, 31, W-48, lvIdx > 0 ? 30 : 15);
+      ctx.fillStyle = C.K;
       ctx.textAlign = 'center';
       ctx.font = '10px ui-monospace, Menlo, monospace';
-      ctx.fillText(SCENE_NAMES[zone], W/2, 18);
+      ctx.fillText('LEVEL ' + (lvIdx+1) + ' - ' + SCENE_NAMES[zone], W/2, 40);
+      if (lvIdx > 0) ctx.fillText('+100 Level geschafft', W/2, 52);
     }
+
+    // Fortschritt im aktuellen Level
+    ctx.fillStyle = C.O;
+    ctx.fillRect(0, H-3, Math.round(W * ((dist % LEVEL_LEN) / LEVEL_LEN)), 2);
 
     if (st !== 'run'){
       ctx.fillStyle = 'rgba(255,253,248,.85)';
